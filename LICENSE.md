@@ -1,8 +1,8 @@
-# Samurai Rank
+# Gorin
 
 Copyright © 2026 Prisinisim. All rights reserved.
 
-Samurai Rank, including its source code, game design, story, characters, writing, music and sound effects, is the work of Prisinisim. No permission is granted to copy, modify, publish, distribute or sell any part of it without written permission from Prisinisim.
+Gorin (first called Samurai Rank), including its source code, game design, story, characters, writing, music and sound effects, is the work of Prisinisim. No permission is granted to copy, modify, publish, distribute or sell any part of it without written permission from Prisinisim.
 
 With help from TheSmallNut.
 

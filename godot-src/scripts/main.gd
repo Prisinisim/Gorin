@@ -1,5 +1,5 @@
 extends Control
-## Samurai Rank: every screen of the game. Each screen is rebuilt from the game state, like the browser version.
+## Gorin: every screen of the game. Each screen is rebuilt from the game state, like the browser version.
 
 var app: VBoxContainer
 var scroll: ScrollContainer
@@ -1328,6 +1328,22 @@ func cust_ui(el: VBoxContainer, l: Dictionary, cb: Callable, cls: String, pv = n
 	toggles.call("Spirit aura", "au", ["Off", "On"], true)
 
 # ---------------- hall, new run ----------------
+## The game's logo: the gorinto (five-ring stone pagoda) over a red sun, the name and 五輪.
+func logo_title(parent: Control, on_dark := false) -> void:
+	var tr := TextureRect.new()
+	tr.texture = load("res://art/gorin_logo.svg")
+	tr.custom_minimum_size = Vector2(150, 150)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	parent.add_child(tr)
+	var tl := lbl(parent, "Gorin", "H1", true)
+	tl.add_theme_font_size_override("font_size", 44)
+	var kj := lbl(parent, "五輪 · the five rings", "Mute", true)
+	if on_dark:
+		tl.add_theme_color_override("font_color", Color("#fff1d6"))
+		kj.add_theme_color_override("font_color", Color("#e9c46a"))
+
 func hero_title(parent: Control, kanji: String, title: String) -> void:
 	lbl(parent, kanji, "Kanji", true)
 	lbl(parent, title, "H1", true)
@@ -1360,7 +1376,7 @@ func hall(msg := "", keep := false) -> void:
 	clear(not keep)
 	if not keep or _hall_goq == null:
 		_hall_goq = G.pick(D.GOQ)
-	hero_title(app, "侍", "Samurai Rank")
+	logo_title(app)
 	lbl(app, "Climb %d stages and defeat five warlords to become Shogun. You have one life: fall once and the run ends, but your Honor lasts." % D.NS, "Mute", true)
 	if msg != "":
 		rt(card(), msg)
@@ -3101,14 +3117,14 @@ func _menu_credits(box: VBoxContainer) -> void:
 	var tl := lbl(box, "Credits", "H1", true)
 	tl.add_theme_color_override("font_color", Color("#fff1d6"))
 	var c := card(box)
-	var t := "[center][font_size=26][b]Samurai Rank[/b][/font_size]\nA game by [b]%s[/b]\n%s[/center]\n\n" % [GAME_BY, D.COPY]
+	var t := "[center][font_size=26][b]Gorin[/b][/font_size]\nA game by [b]%s[/b]\n%s[/center]\n\n" % [GAME_BY, D.COPY]
 	t += "[b]Helper[/b]\nTheSmallNut\n\n"
 	t += "[b]Samurai character art[/b]\n“Samurai Character” by [url=https://bytebox.itch.io/samurai-character]ByteBox[/url]\n\n"
 	t += "[b]Rival and yokai art[/b]\n“Free Samurai Pixel Art Sprite Sheets” and “Free Yokai Pixel Art Character Sprites” by [url=https://craftpix.net/]CraftPix.net[/url]\n\n"
-	t += "[b]Music and sound[/b]\nOriginal music and sound effects made for Samurai Rank\n\n"
+	t += "[b]Music and sound[/b]\nOriginal music and sound effects made for Gorin\n\n"
 	t += "[b]Fonts[/b]\nShippori Mincho, © The Shippori Mincho Project Authors, and Noto Serif, © The Noto Project Authors, both under the SIL Open Font License 1.1\n\n"
 	t += "[b]Engine[/b]\nMade with [url=https://godotengine.org]Godot Engine[/url]"
-	t += "\n\n[b]Copyright[/b]\nSamurai Rank, its code, design, story, writing, music and sound are © 2026 Prisinisim. All rights reserved. The art, fonts and engine named above belong to their makers and are used under their own licences."
+	t += "\n\n[b]Copyright[/b]\nGorin, its code, design, story, writing, music and sound are © 2026 Prisinisim. All rights reserved. The art, fonts and engine named above belong to their makers and are used under their own licences."
 	var r := rt(c, t)
 	r.meta_underlined = true
 	r.meta_clicked.connect(func(m): OS.shell_open(str(m)))
@@ -3132,7 +3148,7 @@ func _menu_title(box: VBoxContainer, kanji: String, title: String) -> void:
 	tl.add_theme_color_override("font_color", Color("#fff1d6"))
 
 func _menu_intro(box: VBoxContainer) -> void:
-	_menu_title(box, "侍", "Samurai Rank")
+	logo_title(box, true)
 	var c := card(box)
 	rt(c, D.INTRO)
 
@@ -3208,7 +3224,7 @@ func _menu_saves(box: VBoxContainer, close: Callable) -> void:
 func _menu_backup(box: VBoxContainer, close: Callable, w: float) -> void:
 	_menu_title(box, "控", "Backup code")
 	var c := card(box)
-	rt(c, "Your backup code holds everything in save slot %d. Keep it somewhere safe, like a note or an email to yourself. Paste it into Samurai Rank on another phone or browser to carry on there." % (G.slot + 1))
+	rt(c, "Your backup code holds everything in save slot %d. Keep it somewhere safe, like a note or an email to yourself. Paste it into Gorin on another phone or browser to carry on there." % (G.slot + 1))
 	var code := G.export_code()
 	var out := LineEdit.new()
 	out.text = code
@@ -3225,7 +3241,7 @@ func _menu_backup(box: VBoxContainer, close: Callable, w: float) -> void:
 		A.play("click")).name = "copy"
 	if OS.has_feature("web"):
 		btn(cr, "Show code", func():
-			JavaScriptBridge.eval("window.prompt('Your Samurai Rank backup code. Select it all and copy it.', %s)" % JSON.stringify(code), true), "AltButton")
+			JavaScriptBridge.eval("window.prompt('Your Gorin backup code. Select it all and copy it.', %s)" % JSON.stringify(code), true), "AltButton")
 	var lc := card(box)
 	sect(lc, "Load a backup", "読", "This replaces save slot %d with the save in the code." % (G.slot + 1))
 	var inp := LineEdit.new()
@@ -3234,7 +3250,7 @@ func _menu_backup(box: VBoxContainer, close: Callable, w: float) -> void:
 	inp.custom_minimum_size.x = w - 60
 	inp.name = "code_in"
 	lc.add_child(inp)
-	_phone_text(inp, "Paste your Samurai Rank backup code")
+	_phone_text(inp, "Paste your Gorin backup code")
 	var err := lbl(lc, "", "Mute")
 	err.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var lb := btn(lc, "Load into this slot", func(): pass, "", busy)

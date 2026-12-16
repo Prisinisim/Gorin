@@ -3,11 +3,13 @@ config_version=5
 
 [application]
 
-config/name="Samurai Rank"
+config/name="Gorin"
 config/description="Climb 35 stages and defeat five warlords to become Shogun."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 config/icon="res://icon.png"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Samurai Rank"
 run/low_processor_mode=false
 
 [autoload]

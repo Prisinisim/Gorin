@@ -177,7 +177,7 @@ func export_code() -> String:
 func import_code(code: String) -> String:
 	var c := code.strip_edges().replace(" ", "").replace("\n", "")
 	if not c.begins_with("SR1-"):
-		return "That doesn't look like a Samurai Rank backup code."
+		return "That doesn't look like a Gorin backup code."
 	var parts := c.substr(4).rsplit("-", true, 1)
 	if parts.size() != 2 or not parts[1].is_valid_int():
 		return "The code is cut short. Copy the whole code and try again."

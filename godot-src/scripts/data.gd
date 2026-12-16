@@ -1,6 +1,6 @@
 extends Node
 ## All fixed game data: classes, items, chests, boons, bosses, events.
-## Same numbers as the browser version of Samurai Rank.
+## Same numbers as the browser version of the game (first called Samurai Rank).
 
 const NS := 35        # stages in a run
 const BE := 7         # a boss every 7 stages
@@ -371,7 +371,7 @@ var ACH := {
 	"daily7": {"n": "Seven Dawns", "d": "Finish 7 daily shrine climbs.", "h": 30},
 }
 
-var INTRO := "The old shogun is dead, and five warlords hold the mountain road to his empty seat.\n\nYou are a samurai at the foot of the mountain, with a bamboo sword and one life. Climb thirty-five stages, earn the blessings of the gods, and take the seat for yourself.\n\nIf you fall, your Honor remains, and the next climb starts a little stronger."
+var INTRO := "The old shogun is dead, and five warlords hold the mountain road to his empty seat.\n\nYou are a samurai at the foot of the mountain, with a bamboo sword and one life. Climb thirty-five stages, earn the blessings of the gods, and take the seat for yourself.\n\nAn old monk keeps the temples along the road. Each time you reach the top, he will teach you one of the five rings: earth, water, fire, wind and sky.\n\nIf you fall, your Honor remains, and the next climb starts a little stronger."
 
 ## How to play, one page at a time: kanji, title, text.
 var HOWTO := [

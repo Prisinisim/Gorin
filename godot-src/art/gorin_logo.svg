@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Gorin logo: a gorinto (five-ring stone pagoda) in front of a red sun.
+       Bottom to top: earth (square), water (sphere), fire (roof), wind (half moon), sky (jewel). -->
+  <defs>
+    <radialGradient id="sun" cx="50%" cy="45%" r="55%">
+      <stop offset="0" stop-color="#e2513f"/>
+      <stop offset="1" stop-color="#9e2219"/>
+    </radialGradient>
+    <linearGradient id="stone" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3a332c"/>
+      <stop offset="0.55" stop-color="#241f1b"/>
+      <stop offset="1" stop-color="#16120f"/>
+    </linearGradient>
+  </defs>
+  <circle cx="128" cy="118" r="92" fill="url(#sun)"/>
+  <circle cx="128" cy="118" r="92" fill="none" stroke="#e9c46a" stroke-width="3" opacity="0.9"/>
+  <g fill="url(#stone)" stroke="#e9c46a" stroke-width="3" stroke-linejoin="round">
+    <!-- earth -->
+    <rect x="82" y="178" width="92" height="54" rx="3"/>
+    <!-- water -->
+    <circle cx="128" cy="150" r="32"/>
+    <!-- fire -->
+    <path d="M52 124 Q100 116 128 78 Q156 116 204 124 Q186 118 128 118 Q70 118 52 124 Z"/>
+    <!-- wind -->
+    <path d="M104 64 L152 64 Q150 86 128 90 Q106 86 104 64 Z"/>
+    <!-- sky -->
+    <path d="M128 20 Q134 32 144 40 Q150 52 128 62 Q106 52 112 40 Q122 32 128 20 Z"/>
+  </g>
+  <rect x="58" y="230" width="140" height="6" rx="3" fill="#e9c46a"/>
+</svg>

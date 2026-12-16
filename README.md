@@ -1,10 +1,12 @@
-# Samurai Rank
+# Gorin
+
+Gorin (五輪, "the five rings") was first called Samurai Rank. The repository keeps its old name so the play link stays the same.
 
 A single-player samurai idle RPG that runs in the browser. Create a samurai, climb 35 stages of auto-battle duels, defeat five warlords, and become Shogun. You have one life per run, but the Honor you earn carries over.
 
 **Play it: https://prisinisim.github.io/Samurai-Rank/**
 
-![A duel in Samurai Rank](docs/screenshot.png)
+![A duel in Gorin](docs/screenshot.png)
 
 ## How it plays
 
@@ -57,12 +59,12 @@ Progress is saved in the browser's local storage, so it stays on the device and 
 
 ## Credits
 
-Samurai Rank is a game by Prisinisim.
+Gorin is a game by Prisinisim.
 
 - Helper: TheSmallNut.
 - Samurai character art: "Samurai Character" by [ByteBox](https://bytebox.itch.io/samurai-character).
 - Rival and yokai art: "Free Samurai Pixel Art Sprite Sheets" and "Free Yokai Pixel Art Character Sprites" by [CraftPix.net](https://craftpix.net/).
-- Music and sound effects: original, made for Samurai Rank.
+- Music and sound effects: original, made for Gorin.
 - Fonts: Shippori Mincho and Noto Serif, under the SIL Open Font License 1.1.
 - Made with [Godot Engine](https://godotengine.org) (MIT licence).
 
@@ -72,4 +74,4 @@ The in-game menu has the full credits and the engine licence.
 
 © 2026 Prisinisim. All rights reserved.
 
-Samurai Rank, including its code, design, story, writing, music and sound, is the work of Prisinisim. The third-party art, fonts and engine listed above belong to their makers and are used under their own licences. See [LICENSE.md](LICENSE.md).
+Gorin, including its code, design, story, writing, music and sound, is the work of Prisinisim. The third-party art, fonts and engine listed above belong to their makers and are used under their own licences. See [LICENSE.md](LICENSE.md).
