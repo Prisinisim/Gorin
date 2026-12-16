@@ -1,6 +1,6 @@
 # Online daily shrine boards
 
-The Daily shrine shows three boards: today's best climbs from every player, the best
+The Daily shrine (Hall > Daily shrine) shows three boards: today's best climbs from every player, the best
 climbs of all time, and your own top 5. The first two are kept in a free Supabase
 project. Until it is connected, the game keeps each score on the device and posts it
 the next time the boards load once they are connected.
