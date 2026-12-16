@@ -177,31 +177,60 @@ def write_wav(name, x, peak=0.85):
 
 
 # ---------------------------------------------------------------- effects
+# Every pitched effect sits in the music's own key, the in scale on D (D Eb G A Bb), and leans on
+# wood, bamboo, koto and a singing bowl (rin) rather than bright little bells, so the game stays calm.
+IN_NOTES = [62, 63, 67, 69, 70, 74, 75, 79, 81, 82, 86]
+
+
+def rin(f, sec, d=1.6, soft=1.0):
+    """A temple singing bowl struck with a padded mallet: a warm low tone with slow beating partials."""
+    t = t_of(sec)
+    x = np.zeros(len(t))
+    for r, a, dd in ((1, 1.0, 1.0), (2.71, 0.32, 0.55), (5.15, 0.10 * soft, 0.3), (8.3, 0.03 * soft, 0.18)):
+        beat = 1 + 0.35 * np.sin(2 * np.pi * (0.9 + r * 0.4) * t)  # the bowl's slow wobble
+        x += a * np.sin(2 * np.pi * f * r * t) * np.exp(-t / (d * dd)) * beat
+    x *= np.minimum(1, t / 0.004)
+    thud = lowpass(rng.normal(0, 1, len(t)), 700) * np.exp(-t / 0.01) * 0.15
+    return x + thud
+
+
+def drop(f0, sec=0.22):
+    """A drop of water into a stone basin (suikinkutsu): a soft round tone that bends up and fades."""
+    t = t_of(sec)
+    f = f0 * (1 + 0.45 * (1 - np.exp(-t / 0.025)))
+    x = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.06) * np.minimum(1, t / 0.002)
+    x += np.sin(2 * np.pi * f0 * 0.5 * t) * np.exp(-t / 0.03) * 0.25
+    return lowpass(x, 3000)
+
+
 def effects():
-    # wheel peg: a dry wooden flap, short enough to fire many times a second
+    # wheel peg: a light bamboo flap, short enough to fire many times a second
     n = int(0.045 * SR)
-    tick = highpass(rng.normal(0, 1, n), 1200) * env(n, 0.0003, 0.006)
-    tick += np.sin(2 * np.pi * 2300 * t_of(0.045)) * env(n, 0.0003, 0.009) * 0.7
-    tick += np.sin(2 * np.pi * 700 * t_of(0.045)) * env(n, 0.0003, 0.012) * 0.5
-    write_wav("tick", tick, 0.7)
+    tick = lowpass(highpass(rng.normal(0, 1, n), 700), 3500) * env(n, 0.0003, 0.005) * 0.6
+    tick += np.sin(2 * np.pi * 1250 * t_of(0.045)) * env(n, 0.0003, 0.007) * 0.5
+    tick += np.sin(2 * np.pi * 440 * t_of(0.045)) * env(n, 0.0003, 0.012) * 0.6
+    write_wav("tick", lowpass(tick, 4500), 0.6)
 
-    # button tap: soft wood block
-    n = int(0.08 * SR)
-    click = np.sin(2 * np.pi * 950 * t_of(0.08)) * env(n, 0.0005, 0.018) + lowpass(rng.normal(0, 1, n), 3000) * env(n, 0.0003, 0.004) * 0.4
-    write_wav("click", click, 0.5)
+    # button tap: a soft knock on hollow bamboo
+    n = int(0.09 * SR)
+    t = t_of(0.09)
+    click = np.sin(2 * np.pi * 520 * t) * env(n, 0.0006, 0.022) + np.sin(2 * np.pi * 1180 * t) * env(n, 0.0005, 0.008) * 0.3
+    click += lowpass(rng.normal(0, 1, n), 1600) * env(n, 0.0003, 0.004) * 0.25
+    write_wav("click", lowpass(click, 4000), 0.45)
 
-    # a reel lands: koto pluck plus a small bell, brighter for better rarities
-    scale = [62, 64, 67, 69, 71, 74, 76, 79, 81]  # D major pentatonic (yo scale feel)
+    # a reel lands: a koto pluck, warmer and fuller for better rarities, with a singing bowl
+    # under the rare ones (all in the music's key)
     for r in range(6):
-        sec = 0.9 + 0.25 * r
-        root = scale[min(len(scale) - 3, r)]
-        x = pluck(hz(root), sec, 0.5 + 0.08 * r) * 0.8
-        x += later(pluck(hz(root + 7), sec - 0.03, 0.6), 0.03, len(x)) * 0.5
-        x += bell(hz(root + 24), sec, d=0.5 + 0.1 * r) * (0.25 + 0.08 * r)
+        sec = 1.0 + 0.3 * r
+        root = IN_NOTES[min(len(IN_NOTES) - 4, r)]
+        x = pluck(hz(root), sec, 0.42 + 0.05 * r) * 0.8
+        x += later(pluck(hz(root + 7), sec - 0.04, 0.45), 0.04, len(x)) * 0.45
+        if r >= 2:
+            x += rin(hz(root), sec, d=0.6 + 0.2 * r, soft=0.6) * (0.2 + 0.06 * r)
         if r >= 4:
-            for k, m in enumerate([root + 12, root + 16, root + 19, root + 24]):
-                x += later(bell(hz(m), sec - 0.08 * (k + 1), d=0.7), 0.08 * (k + 1), len(x)) * 0.35
-        write_wav("land%d" % r, fade_out(x, 0.15), 0.8)
+            for k, m in enumerate([root + 5, root + 7, root + 12]):
+                x += later(pluck(hz(m), sec - 0.1 * (k + 1), 0.5), 0.1 * (k + 1), len(x)) * 0.4
+        write_wav("land%d" % r, lowpass(fade_out(x, 0.2), 3600 + 300 * r), 0.75)
 
     # chest lid flies open: rising whoosh and a shimmer
     sec = 0.8
@@ -216,8 +245,8 @@ def effects():
         a = (1 - k) * noise[i] + k * a
         sweep[i] = a
     sweep *= np.sin(np.pi * np.minimum(1, t / sec)) ** 1.2
-    shim = sum(bell(hz(m), sec, d=0.4) * 0.3 for m in (86, 91, 93, 98))
-    write_wav("open", sweep * 2.0 + shim, 0.75)
+    shim = rin(hz(74), sec, d=0.5, soft=0.5) * 0.35 + later(rin(hz(81), sec - 0.12, d=0.45, soft=0.5), 0.12, n) * 0.25
+    write_wav("open", lowpass(sweep, 3200) * 1.6 + shim, 0.7)
 
     # sword clash: bright metal partials over a noisy hit
     def sweep(x, f0, f1, q=0.7):
@@ -278,17 +307,17 @@ def effects():
     sw = highpass(lowpass(rng.normal(0, 1, n), 5000), 1200) * np.sin(np.pi * t_of(sec) / sec) ** 2
     write_wav("swish", sw, 0.5)
 
-    # coins
-    sec = 0.35
-    c = bell(hz(95), sec, ((1, 1), (2.4, 0.3)), d=0.12)
-    c = c + later(bell(hz(100), sec - 0.06, ((1, 1), (2.4, 0.3)), d=0.15), 0.06, len(c))
+    # coins and the dojo: two water drops into a stone basin, not a bright ding
+    sec = 0.32
+    c = drop(hz(74), sec)
+    c = c + later(drop(hz(81), sec - 0.07), 0.07, len(c)) * 0.7
     write_wav("coin", c, 0.45)
 
     # boss gong
     sec = 3.0
     t = t_of(sec)
     g = np.zeros(len(t))
-    for r, a, d in ((1, 1, 1.6), (1.48, 0.6, 1.2), (2.03, 0.5, 1.0), (2.77, 0.35, 0.8), (3.6, 0.25, 0.6), (4.9, 0.15, 0.4)):
+    for r, a, d in ((1, 1, 1.8), (1.48, 0.5, 1.3), (2.03, 0.35, 1.0), (2.77, 0.2, 0.7), (3.6, 0.1, 0.5), (4.9, 0.05, 0.35)):
         g += a * np.sin(2 * np.pi * 78 * r * t * (1 + 0.004 * np.exp(-t / 0.3))) * np.exp(-t / d)
     g *= np.minimum(1, t / 0.01)
     g += taiko(sec, 90, 40, 1.5) * 0.6
@@ -310,16 +339,16 @@ def effects():
         mix_into(x, pluck(hz(m), 1.0, 0.8), 0.6, 0.5, wrap=False)
     write_wav("ambush", fade_out(x, 0.3), 0.9)
 
-    # victory: rising koto run and a held chord
-    yo = [62, 64, 67, 69, 71, 74, 76, 79]
-    sec = 2.2
+    # victory: an unhurried koto run up the in scale, settling on a bowl and a soft drum
+    sec = 2.6
     x = np.zeros(int(sec * SR))
-    for k, m in enumerate(yo[2:] + [81, 83, 86]):
-        mix_into(x, pluck(hz(m), 1.2, 0.6) * (0.6 + 0.04 * k), 0.07 * k, wrap=False)
-    for m in (74, 81, 86):
-        mix_into(x, pluck(hz(m), 1.5, 0.7), 0.75, 0.6, wrap=False)
-    mix_into(x, taiko(0.8), 0.75, 0.6, wrap=False)
-    write_wav("win", fade_out(x, 0.3), 0.85)
+    for k, m in enumerate([62, 67, 69, 70, 74, 79, 81]):
+        mix_into(x, pluck(hz(m), 1.3, 0.45) * (0.55 + 0.04 * k), 0.1 * k, wrap=False)
+    for m in (62, 69, 74):
+        mix_into(x, pluck(hz(m), 1.6, 0.5), 0.85, 0.5, wrap=False)
+    mix_into(x, rin(hz(74), 1.7, d=1.0, soft=0.5), 0.85, 0.35, wrap=False)
+    mix_into(x, taiko(0.8), 0.85, 0.35, wrap=False)
+    write_wav("win", lowpass(fade_out(x, 0.4), 3500), 0.8)
 
     # defeat: low drum and a falling flute
     sec = 2.6
@@ -329,12 +358,14 @@ def effects():
     mix_into(x, fl * 0.6, 0.35, wrap=False)
     write_wav("lose", fade_out(x, 0.4), 0.8)
 
-    # level up / kago: shimmering upward bells
-    sec = 1.4
+    # level up and the kago pop-up: one singing bowl and a slow open koto chord, like a shrine bell,
+    # not a run of bright bells (he heard the old one as a slot machine)
+    sec = 2.4
     x = np.zeros(int(sec * SR))
-    for k, m in enumerate([74, 79, 81, 86, 91]):
-        mix_into(x, bell(hz(m), 1.0, d=0.5), 0.07 * k, 0.5, wrap=False)
-    write_wav("level", fade_out(x, 0.2), 0.75)
+    mix_into(x, rin(hz(62), 2.2, d=1.4), 0.0, 0.7, wrap=False)
+    for k, m in enumerate([50, 57, 62, 69]):
+        mix_into(x, pluck(hz(m), 1.8, 0.35), 0.05 + 0.14 * k, 0.45, wrap=False)
+    write_wav("level", lowpass(fade_out(x, 0.5), 2800), 0.7)
 
 
 # ---------------------------------------------------------------- music
@@ -444,8 +475,11 @@ def battle():
 
 
 def main():
+    global rng
     os.makedirs(OUT, exist_ok=True)
     effects()
+    # the music gets its own seed, so changing an effect never changes the music's tiny timing touches
+    rng = np.random.default_rng(1601)
     # music stays WAV so the loop point is sample-exact; Godot packs it small with QOA (see the .import files)
     write_wav("music_calm", calm(), 0.7)
     write_wav("music_battle", battle(), 0.75)

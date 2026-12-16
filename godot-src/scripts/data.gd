@@ -292,7 +292,7 @@ var FTR := {
 	"kit": {"n": "Kitsune", "nm": ["Kuzunoha", "Tamamo", "Byakko", "Akogi", "Kohaku"], "a": {"idle": 8, "attack1": 10, "attack2": 10, "attack3": 7, "hurt": 2, "dead": 10}},
 }
 ## Which rivals each stretch of 7 stages can bring.
-var FBAND := [["sam", "sam", "arc"], ["sam", "arc", "cmd"], ["cmd", "arc", "kar"], ["kar", "yam", "cmd"], ["yam", "kit", "kar"]]
+var FBAND := [["sam", "arc", "cmd"], ["sam", "arc", "cmd"], ["cmd", "arc", "kar"], ["kar", "yam", "cmd"], ["yam", "kit", "kar"]]
 var FHUE := [0, 0, 35, 150, 200, 280, 320]
 
 ## The big start button: a kanji and a call to battle.

@@ -80,6 +80,38 @@ func _tex(a: String) -> Texture2D:
 		tex[a] = load("res://art/fighters/%s/%s.png" % [fid, a])
 	return tex[a]
 
+## Where the body stands across the first idle frame, 0 to 1: the middle of its opaque pixels,
+## counted per column, so a long blade or bow doesn't pull it off centre. Worked out once per rival.
+static var _bx := {}
+func _body_x(id: String) -> float:
+	if _bx.has(id):
+		return _bx[id]
+	var c := 0.5
+	var t := _tex("idle")
+	var img: Image = t.get_image() if t else null
+	if img:
+		if img.is_compressed():
+			img.decompress()
+		var n := maxi(1, frames("idle"))
+		var fw := img.get_width() / n
+		var cols := []
+		var tot := 0
+		for x in fw:
+			var k := 0
+			for y in range(0, img.get_height(), 2):
+				if img.get_pixel(x, y).a > 0.5:
+					k += 1
+			cols.append(k)
+			tot += k
+		var acc := 0
+		for x in fw:
+			acc += cols[x]
+			if acc * 2 >= tot:
+				c = (x + 0.5) / fw
+				break
+	_bx[id] = c
+	return c
+
 ## Plays an animation once (attack1/2/3, block, hurt), then goes back to idle. "dead" holds its last frame.
 func play(a: String) -> void:
 	if frames(a) == 0 or anim == "dead":
@@ -122,6 +154,10 @@ func _draw() -> void:
 	var W := size.x
 	var side := 2.2 * W
 	var dst := Rect2(-0.49 * W, size.y - side, side, side)
+	if not on_stage:
+		# on a card the box is narrow, so stand the body itself in the middle (a sword or bow
+		# held out to one side would otherwise push the figure half out of the box)
+		dst.position.x = W * 0.5 - _body_x(fid) * side
 	if flip:
 		draw_set_transform(Vector2(W, 0), 0.0, Vector2(-1, 1))
 	draw_texture_rect_region(t, dst, Rect2(f * fsz, 0, fsz, t.get_height()))

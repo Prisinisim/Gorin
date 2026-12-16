@@ -515,12 +515,12 @@ func mk(s: int, b: bool, v: float) -> Dictionary:
 		f["ti"] = D.BOSSD[bi]["ti"]
 		f["lk"] = D.BOSSD[bi]["lk"].duplicate()
 	else:
-		# people are painted samurai like the player, in their own colours and gear; only the
-		# yokai of the later stretches (tengu, kitsune) use the CraftPix sprites, inked to match
+		# every rival has its own CraftPix figure (ashigaru, archer, banner captain, tengu,
+		# kitsune), inked to sit with the painted art; only the warlords are painted samurai
 		var k: String = pick(D.FBAND[clampi(int((s - 1) / D.BE), 0, 4)])
 		var F: Dictionary = D.FTR[k]
+		f["fid"] = k
 		if F.has("nm"):
-			f["fid"] = k
 			f["n"] = pick(F["nm"]) + " the " + F["n"]
 	var nw := 0 if b else (2 if s <= 7 else (1 if s <= 18 else rnd(0, 1)))
 	var ns := (2 if A >= 7 else 1) if b else (rnd(0, 1) if s <= 7 else (1 if s <= 18 else 2))
@@ -553,7 +553,24 @@ func new_riv() -> Array:
 		return [f]
 	if S["st"] > 1 and r < 0.32:
 		S["ev"] = pick(D.EV.keys())
-	return [mk(S["st"], false, 0.9), mk(S["st"], false, 1.0), mk(S["st"], false, 1.15)]
+	var R := [mk(S["st"], false, 0.9), mk(S["st"], false, 1.0), mk(S["st"], false, 1.15)]
+	# three different kinds of rival where the stretch has them, so the choice never shows
+	# the same figure three times
+	var kinds: Array = []
+	for k in D.FBAND[clampi(int((S["st"] - 1) / D.BE), 0, 4)]:
+		if not kinds.has(k):
+			kinds.append(k)
+	kinds.shuffle()
+	for i in R.size():
+		var F: Dictionary = D.FTR[kinds[i % kinds.size()]]
+		var k: String = kinds[i % kinds.size()]
+		if str(R[i].get("fid", "")) != k:
+			R[i]["fid"] = k
+			if F.has("nm"):
+				R[i]["n"] = pick(F["nm"]) + " the " + F["n"]
+			else:
+				R[i]["n"] = pick(D.GN) + " " + pick(D.FN)
+	return R
 
 # ---------- chests ----------
 func roll_chest(ci: int) -> Array:
