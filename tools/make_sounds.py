@@ -388,7 +388,7 @@ def effects():
     # starting a run: two quick gusts of wind, like a door to the mountain swinging open (his idea:
     # "a double tap kind of wind"), a soft drum under the second, then a bowl and a rising koto call
     # that ring on and invite you up the road
-    sec = 3.0
+    sec = 3.4
     n = int(sec * SR)
     x = np.zeros(n)
     for at, ln, lo, hi, g in ((0.0, 0.3, 550, 2000, 1.0), (0.26, 0.45, 750, 2700, 1.1)):
@@ -410,6 +410,9 @@ def effects():
     for k, m in enumerate([62, 69, 74, 79]):
         mix_into(x, pluck(hz(m), 1.8, 0.45), 0.66 + 0.13 * k, 0.24 + 0.04 * k, wrap=False)
     mix_into(x, drop(hz(86), 0.3), 1.2, 0.18, wrap=False)
+    # and a breathy flute climbing up the scale after the wind, like the road up the mountain
+    fl = flute([(62, 0.5), (67, 0.5), (69, 0.5), (74, 0.75), (79, 2.25)], 150)
+    mix_into(x, fade_out(fl, 0.6), 0.5, 0.3, wrap=False)
     write_wav("start", lowpass(fade_out(x, 0.7), 4000), 0.75)
 
 
