@@ -2688,7 +2688,8 @@ func big_go(parent: Control, q: Array, sub: String, cb: Callable, nm := "go") ->
 	for st in ["normal", "hover", "pressed"]:
 		b.add_theme_stylebox_override(st, sb)
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	b.pressed.connect(cb)
+	# every big start button opens with the call to the mountain
+	b.pressed.connect(func(): A.play("start"); cb.call())
 	cc.add_child(b)
 	var face := ColorRect.new()
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE

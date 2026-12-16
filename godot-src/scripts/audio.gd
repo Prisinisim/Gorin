@@ -4,7 +4,7 @@ extends Node
 ## "mvol" and "svol" (music and effects volume, 0 to 1).
 
 const SFX := ["tick", "click", "land0", "land1", "land2", "land3", "land4", "land5", "open", "hit", "hurt", "crit",
-	"swish", "coin", "gong", "win", "lose", "level", "kago", "ambush"]
+	"swish", "coin", "gong", "win", "lose", "level", "kago", "ambush", "start"]
 const VOL := {"tick": -9.0, "click": -14.0, "coin": -10.0, "swish": -8.0, "open": -4.0, "gong": -3.0, "ambush": -2.0}
 const MUSIC_DB := -11.0
 

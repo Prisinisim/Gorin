@@ -385,6 +385,33 @@ def effects():
     mix_into(x, pluck(hz(81), 1.6, 0.4), 0.42, 0.3, wrap=False)
     write_wav("kago", lowpass(fade_out(x, 0.6), 4200), 0.7)
 
+    # starting a run: two quick gusts of wind, like a door to the mountain swinging open (his idea:
+    # "a double tap kind of wind"), a soft drum under the second, then a bowl and a rising koto call
+    # that ring on and invite you up the road
+    sec = 3.0
+    n = int(sec * SR)
+    x = np.zeros(n)
+    for at, ln, lo, hi, g in ((0.0, 0.3, 550, 2000, 1.0), (0.26, 0.45, 750, 2700, 1.1)):
+        m = int(ln * SR)
+        tt = t_of(ln)
+        u = tt / ln
+        shape = np.sin(np.pi * np.minimum(1, u * 1.6)) ** 1.4 * np.exp(-u * 1.5)   # swells fast, trails off
+        gust = np.zeros(m)
+        noise = rng.normal(0, 1, m)
+        # sweep a narrow band upward through the gust so it whistles a little, like air through bamboo
+        for k in range(6):
+            seg = slice(k * m // 6, (k + 1) * m // 6)
+            c = lo + (hi - lo) * (k + 0.5) / 6
+            gust[seg] = highpass(lowpass(noise, c * 1.4), c * 0.6)[seg]
+        gust = lowpass(gust, 3200) * shape
+        mix_into(x, gust, at, g, wrap=False)
+    mix_into(x, taiko(0.9, 100, 44, 0.9), 0.3, 0.22, wrap=False)
+    mix_into(x, rin(hz(62), 2.5, d=1.5, soft=0.6), 0.6, 0.28, wrap=False)
+    for k, m in enumerate([62, 69, 74, 79]):
+        mix_into(x, pluck(hz(m), 1.8, 0.45), 0.66 + 0.13 * k, 0.24 + 0.04 * k, wrap=False)
+    mix_into(x, drop(hz(86), 0.3), 1.2, 0.18, wrap=False)
+    write_wav("start", lowpass(fade_out(x, 0.7), 4000), 0.75)
+
 
 # ---------------------------------------------------------------- music
 # In scale (miyako-bushi) on D: D Eb G A Bb, a calm, old-fashioned sound
