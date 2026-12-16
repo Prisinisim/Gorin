@@ -2732,6 +2732,7 @@ func ring_card(i: int, fresh: bool, parent: Control = null) -> void:
 	if fresh:
 		lbl(c, ("The five elements are one" if i == D.GODAI.size() - 1 else "Element mastered · %d of %d" % [i + 1, D.GODAI.size()]), "Mute", true)
 	rt(c, gd["s"])
+	rt(c, "[center][color=#a3201c][b]%s badge[/b][/color] %s[/center]" % [gd["n"], mute("· " + gd["b"] + " in every run from now on")])
 	if gd.has("after"):
 		rt(c, mute(gd["after"]))
 	if fresh:
@@ -3101,6 +3102,7 @@ func _menu_credits(box: VBoxContainer) -> void:
 	tl.add_theme_color_override("font_color", Color("#fff1d6"))
 	var c := card(box)
 	var t := "[center][font_size=26][b]Samurai Rank[/b][/font_size]\nA game by [b]%s[/b]\n%s[/center]\n\n" % [GAME_BY, D.COPY]
+	t += "[b]Helper[/b]\nTheSmallNut\n\n"
 	t += "[b]Samurai character art[/b]\n“Samurai Character” by [url=https://bytebox.itch.io/samurai-character]ByteBox[/url]\n\n"
 	t += "[b]Rival and yokai art[/b]\n“Free Samurai Pixel Art Sprite Sheets” and “Free Yokai Pixel Art Character Sprites” by [url=https://craftpix.net/]CraftPix.net[/url]\n\n"
 	t += "[b]Music and sound[/b]\nOriginal music and sound effects made for Samurai Rank\n\n"
@@ -3419,7 +3421,7 @@ func collections_screen() -> void:
 	# the five elements
 	var ec := card()
 	var gd := int(M.get("godai", 0))
-	sect(ec, "The five elements", "輪", "Clear the climb to master Earth, then one more element for each clear at a higher ascension.")
+	sect(ec, "The five elements", "輪", "Clear the climb to master Earth, then one more element for each clear at a higher ascension. Each element is a badge that makes every later run stronger.")
 	var seals := ""
 	for i in D.GODAI.size():
 		seals += ("[color=#a3201c]%s[/color] " if i < gd else "[color=#d8ccb4]%s[/color] ") % D.GODAI[i]["kj"]
@@ -3427,14 +3429,14 @@ func collections_screen() -> void:
 	for i in D.GODAI.size():
 		var e: Dictionary = D.GODAI[i]
 		if i < gd:
-			btn(ec, "%s  %s · read again" % [e["kj"], e["t"]], func():
+			btn(ec, "%s  %s · %s · read again" % [e["kj"], e["t"], e["b"]], func():
 				clear(true)
 				ring_card(i, false)
 				var bk := btn(app, "Back", collections_screen, "AltButton")
 				bk.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 				to_top(), "AltButton")
 		else:
-			lbl(ec, ("未  %s · next: clear the climb at ascension %d or higher" % [e["n"], i]) if i == gd else "未  %s" % e["n"], "Mute")
+			lbl(ec, ("未  %s · %s · next: clear the climb at ascension %d or higher" % [e["n"], e["b"], i]) if i == gd else "未  %s · %s" % [e["n"], e["b"]], "Mute")
 	# achievements
 	var ac := card()
 	sect(ac, "Achievements", "功", "Each pays Honor once. Some open new legendary kago for the start of a run.")

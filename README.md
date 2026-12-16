@@ -59,6 +59,7 @@ Progress is saved in the browser's local storage, so it stays on the device and 
 
 Samurai Rank is a game by Prisinisim.
 
+- Helper: TheSmallNut.
 - Samurai character art: "Samurai Character" by [ByteBox](https://bytebox.itch.io/samurai-character).
 - Rival and yokai art: "Free Samurai Pixel Art Sprite Sheets" and "Free Yokai Pixel Art Character Sprites" by [CraftPix.net](https://craftpix.net/).
 - Music and sound effects: original, made for Samurai Rank.

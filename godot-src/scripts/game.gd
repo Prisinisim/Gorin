@@ -364,6 +364,10 @@ func st_txt() -> String:
 func lg(k: String) -> int:
 	return int(M["leg"].get(k, 0))
 
+## 1 if the element badge (0 Earth, 1 Water, 2 Fire, 3 Wind, 4 Sky) is mastered, else 0.
+func ring(i: int) -> int:
+	return 1 if int(M.get("godai", 0)) > i else 0
+
 func pk(k: String) -> int:
 	if S == null:
 		return 0
@@ -389,7 +393,7 @@ func fr(f: Dictionary) -> int:
 
 func gold_mult() -> float:
 	var c: Dictionary = D.CL[S["cls"]]
-	return (c["gold"] + c.get("gpl", 0.0) * (S["lvl"] - 1)) * (1 + 0.1 * pk("fortune") + 0.1 * lg("gold") + 0.25 * pk("windfall")) * (1 + ab_s("gold")) * (1 - 0.15 * cu("gold"))
+	return (c["gold"] + c.get("gpl", 0.0) * (S["lvl"] - 1)) * (1 + 0.1 * pk("fortune") + 0.1 * lg("gold") + 0.25 * pk("windfall")) * (1 + ab_s("gold")) * (1 - 0.15 * cu("gold")) * (1 + 0.1 * ring(4))
 
 func dmul(n: int) -> float:
 	var k := 0
@@ -486,8 +490,8 @@ func stats() -> Dictionary:
 	var hp: float = 60 + 10 * L + c["ph"] * L + gs("h")
 	var atk: float = 6 + 1.6 * L + c["pa"] * L + gs("v")
 	var df: float = 2 + 0.7 * L + gs("d")
-	hp *= c["hp"] * (1 + 0.1 * pk("vigor") + 0.05 * lg("hp") + 0.25 * pk("maelstrom"))
-	atk *= c["atk"] * (1 + 0.08 * pk("edge") + 0.05 * lg("dmg") + 0.1 * pk("garrison"))
+	hp *= c["hp"] * (1 + 0.1 * pk("vigor") + 0.05 * lg("hp") + 0.25 * pk("maelstrom") + 0.1 * ring(0) + 0.05 * ring(4))
+	atk *= c["atk"] * (1 + 0.08 * pk("edge") + 0.05 * lg("dmg") + 0.1 * pk("garrison") + 0.1 * ring(2) + 0.05 * ring(4))
 	df *= c["def"] * (1 + 0.08 * pk("skin"))
 	var crit: float = c["crit"] + 0.1 * pk("eagle")
 	var leech: float = 0.1 * pk("blood") * (2 if pk("radiance") else 1)
@@ -495,9 +499,9 @@ func stats() -> Dictionary:
 	crit += ab_s("crit")
 	if cu("crit"):
 		crit *= 0.5
-	leech += ab_s("leech")
+	leech += ab_s("leech") + 0.03 * ring(1)
 	pierce += ab_s("pierce")
-	return {"hp": roundi(hp), "atk": roundi(atk), "def": roundi(df), "crit": crit, "leech": leech, "pierce": pierce, "dodge": minf(0.35, ab_s("dodge"))}
+	return {"hp": roundi(hp), "atk": roundi(atk), "def": roundi(df), "crit": crit, "leech": leech, "pierce": pierce, "dodge": minf(0.35, ab_s("dodge") + 0.04 * ring(3))}
 
 # ---------- items ----------
 var _idc := 0
