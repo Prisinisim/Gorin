@@ -66,3 +66,9 @@ Samurai Rank is a game by Prisinisim.
 - Made with [Godot Engine](https://godotengine.org) (MIT licence).
 
 The in-game menu has the full credits and the engine licence.
+
+## Copyright
+
+© 2026 Prisinisim. All rights reserved.
+
+Samurai Rank, including its code, design, story, writing, music and sound, is the work of Prisinisim. The third-party art, fonts and engine listed above belong to their makers and are used under their own licences. See [LICENSE.md](LICENSE.md).

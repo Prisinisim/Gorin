@@ -2530,6 +2530,8 @@ func end_run(v: bool, msg: String, foe = null) -> void:
 			rt(c, r["ex"])
 		if int(r.get("heat", 0)):
 			lbl(c, "Heat %d: +%d%% Honor from curses" % [r["heat"], r["heat"] * 10], "Mute")
+		if int(r.get("ring", -1)) >= 0:
+			ring_card(int(r["ring"]), true)
 		if v:
 			big_go(app, ["再戦", "Climb the mountain again"], "Begin a new run · harder ascensions wait in the Hall", create_screen, "again")
 		else:
@@ -2585,6 +2587,7 @@ func end_run(v: bool, msg: String, foe = null) -> void:
 		rt(txt, "[i][color=#8b2a24]“%s”[/color][/i]" % boss_d(foe)["win"], 0, true)
 	var lg := lbl(txt, "Try again to become a legend.", "H2", true)
 	lg.add_theme_color_override("font_color", Color("#8b2a24"))
+	rt(txt, "[i]%s[/i]" % mute(D.SAYINGS.pick_random()), 0, true)
 	var c2 := card(txt)
 	rt(c2, mute("%d wins · reached stage %d · [b]+%d Honor[/b] (total %d)" % [r["wins"], r["st"], r["h"], G.M["honor"]]), 0, true)
 	if r["ex"] != "":
@@ -2718,8 +2721,24 @@ func big_go(parent: Control, q: Array, sub: String, cb: Callable, nm := "go") ->
 	return b
 
 ## Credits for the art, with links (shown when a run is won or lost).
+## One of the five elements: its seal, its name and the monk's lesson. The fifth is the ending.
+func ring_card(i: int, fresh: bool, parent: Control = null) -> void:
+	var gd: Dictionary = D.GODAI[i]
+	var c := card(parent)
+	var kj := lbl(c, gd["kj"], "Kanji", true)
+	kj.add_theme_font_size_override("font_size", 64)
+	kj.add_theme_color_override("font_color", Color("#a3201c"))
+	lbl(c, gd["t"], "H1", true)
+	if fresh:
+		lbl(c, ("The five elements are one" if i == D.GODAI.size() - 1 else "Element mastered · %d of %d" % [i + 1, D.GODAI.size()]), "Mute", true)
+	rt(c, gd["s"])
+	if gd.has("after"):
+		rt(c, mute(gd["after"]))
+	if fresh:
+		FX.flash(c, Color(1, 0.95, 0.8, 0.6), 0.8)
+
 func credits(parent: Control) -> RichTextLabel:
-	var r := rt(parent, "[font_size=15][color=#6b5f50]%s[/color][/font_size]" % D.CREDITS, 0, true)
+	var r := rt(parent, "[font_size=15][color=#6b5f50]%s %s[/color][/font_size]" % [D.CREDITS, D.COPY], 0, true)
 	r.meta_underlined = true
 	r.meta_clicked.connect(func(m): OS.shell_open(str(m)))
 	return r
@@ -3081,12 +3100,13 @@ func _menu_credits(box: VBoxContainer) -> void:
 	var tl := lbl(box, "Credits", "H1", true)
 	tl.add_theme_color_override("font_color", Color("#fff1d6"))
 	var c := card(box)
-	var t := "[center][font_size=26][b]Samurai Rank[/b][/font_size]\nA game by [b]%s[/b][/center]\n\n" % GAME_BY
+	var t := "[center][font_size=26][b]Samurai Rank[/b][/font_size]\nA game by [b]%s[/b]\n%s[/center]\n\n" % [GAME_BY, D.COPY]
 	t += "[b]Samurai character art[/b]\n“Samurai Character” by [url=https://bytebox.itch.io/samurai-character]ByteBox[/url]\n\n"
 	t += "[b]Rival and yokai art[/b]\n“Free Samurai Pixel Art Sprite Sheets” and “Free Yokai Pixel Art Character Sprites” by [url=https://craftpix.net/]CraftPix.net[/url]\n\n"
 	t += "[b]Music and sound[/b]\nOriginal music and sound effects made for Samurai Rank\n\n"
 	t += "[b]Fonts[/b]\nShippori Mincho, © The Shippori Mincho Project Authors, and Noto Serif, © The Noto Project Authors, both under the SIL Open Font License 1.1\n\n"
 	t += "[b]Engine[/b]\nMade with [url=https://godotengine.org]Godot Engine[/url]"
+	t += "\n\n[b]Copyright[/b]\nSamurai Rank, its code, design, story, writing, music and sound are © 2026 Prisinisim. All rights reserved. The art, fonts and engine named above belong to their makers and are used under their own licences."
 	var r := rt(c, t)
 	r.meta_underlined = true
 	r.meta_clicked.connect(func(m): OS.shell_open(str(m)))
@@ -3396,6 +3416,25 @@ func collections_screen() -> void:
 		v.text = pr[1]
 		v.add_theme_font_override("font", UITheme.bold)
 		gr.add_child(v)
+	# the five elements
+	var ec := card()
+	var gd := int(M.get("godai", 0))
+	sect(ec, "The five elements", "輪", "Clear the climb to master Earth, then one more element for each clear at a higher ascension.")
+	var seals := ""
+	for i in D.GODAI.size():
+		seals += ("[color=#a3201c]%s[/color] " if i < gd else "[color=#d8ccb4]%s[/color] ") % D.GODAI[i]["kj"]
+	rt(ec, "[center][font_size=40]%s[/font_size][/center]" % seals.strip_edges())
+	for i in D.GODAI.size():
+		var e: Dictionary = D.GODAI[i]
+		if i < gd:
+			btn(ec, "%s  %s · read again" % [e["kj"], e["t"]], func():
+				clear(true)
+				ring_card(i, false)
+				var bk := btn(app, "Back", collections_screen, "AltButton")
+				bk.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+				to_top(), "AltButton")
+		else:
+			lbl(ec, ("未  %s · next: clear the climb at ascension %d or higher" % [e["n"], i]) if i == gd else "未  %s" % e["n"], "Mute")
 	# achievements
 	var ac := card()
 	sect(ac, "Achievements", "功", "Each pays Honor once. Some open new legendary kago for the start of a run.")

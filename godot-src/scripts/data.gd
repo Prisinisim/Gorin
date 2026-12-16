@@ -298,6 +298,36 @@ var FHUE := [0, 0, 35, 150, 200, 280, 320]
 ## The big start button: a kanji and a call to battle.
 var GOQ := [["抜刀", "Draw your blade"], ["出陣", "March to battle"], ["武士道", "Heed the call of Bushidō"], ["剣の道", "Walk the Way of the Sword"]]
 const CREDITS := "Credits · Samurai character art: “Samurai Character” by [url=https://bytebox.itch.io/samurai-character]ByteBox[/url]. Rival and yokai art: “Free Samurai Pixel Art Sprite Sheets” and “Free Yokai Pixel Art Character Sprites” by [url=https://craftpix.net/]CraftPix.net[/url]."
+const COPY := "© 2026 Prisinisim. All rights reserved."
+
+## The five elements (godai). Clear the climb once to master Earth, then one more element for each
+## clear at a higher ascension. The fifth, the Sky, is the ending: one with all five.
+const GODAI := [
+	{"k": "chi", "kj": "地", "n": "Earth", "t": "The Way of Earth",
+		"s": "At the foot of the mountain an old monk is sweeping the temple steps. He does not look up.\n\n“You were afraid of this road before you ever set foot on it,” he says. “Tell me. Was the climb as heavy as your fear of it?”\n\nYou think of every duel you dreaded. Each one was over in a breath. The dread had lasted for days.\n\n“Earth does not worry about the rain,” he says, and goes back to his sweeping. “Stand like that.”"},
+	{"k": "sui", "kj": "水", "n": "Water", "t": "The Way of Water",
+		"s": "The monk is waiting by the stone basin, watching a single drop fall.\n\n“You fought as if every blow could break you. Water is struck all day and is never broken. It gives way, and then it comes back.”\n\nHe hands you the bamboo ladle. “When you lose, lose the way water loses to a stone. Then find the way around it.”"},
+	{"k": "ka", "kj": "火", "n": "Fire", "t": "The Way of Fire",
+		"s": "Night at the temple. The monk feeds the fire one stick at a time.\n\n“You wanted the prize at the summit so badly that you forgot to look at the road. Fire does not long for the wood. It simply burns.”\n\nHe pokes the embers and they flare. “What you are chasing has walked beside you the whole way. Burn now. There is no other time to burn.”"},
+	{"k": "fu", "kj": "風", "n": "Wind", "t": "The Way of Wind",
+		"s": "On the highest ridge the wind tears your banner from its pole, and you let it go.\n\nThe monk laughs for the first time. “Good. The wind owns nothing, so nothing can be taken from it. Hold your life too tightly and you spend it afraid of losing it.”\n\n“Fear is the heaviest thing you carry,” he says. “Set it down, and see how fast you climb.”"},
+	{"k": "ku", "kj": "空", "n": "Sky", "t": "The Way of the Sky",
+		"s": "Above the clouds there is no enemy left, and no monk. Only open sky, and a temple bell ringing somewhere far below.\n\nNow you understand. Earth taught you to stand. Water taught you to yield. Fire taught you to burn. Wind taught you to let go. And the sky holds all of them, the way it holds every cloud, afraid of none.\n\nThe suffering you ran from was never as large as your fear of it. The treasure was never waiting at the top. It was the climb, and the one who climbed.\n\n[b]You are one with the five elements.[/b]",
+		"after": "The mountain is still here, and so is the road. The higher ascensions wait for anyone who climbs for the joy of climbing."},
+]
+
+## A quiet line on the defeat screen, one at random.
+const SAYINGS := [
+	"The duel you feared took one breath. The fear of it took a week.",
+	"The mountain does not count your falls. Only you do.",
+	"A blade that is afraid of the stone never learns to cut.",
+	"Fear of losing is a small defeat before the duel begins. Set it down and draw again.",
+	"Water is struck all day and is never broken.",
+	"The road is the teacher, and every fall is one of its lessons.",
+	"Pain passes like weather. Fear of pain is a roof you carry everywhere.",
+	"Your heart already knows where the summit is. Listen, and climb.",
+]
+
 
 # ---------- curses, achievements, intro (the endgame) ----------
 ## Curses: chosen in the Hall once the climb has been cleared. Each rank is one heat,

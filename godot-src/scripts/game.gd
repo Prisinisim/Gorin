@@ -1170,6 +1170,12 @@ func end_run(victory: bool) -> Dictionary:
 		ks.sort()
 		while ks.size() > 30:
 			M["daily"].erase(ks.pop_front())
+	# the five elements: each clear at or above your next ascension masters one more
+	var ring := -1
+	var gd := int(M.get("godai", 0))
+	if victory and gd < D.GODAI.size() and S["asc"] >= gd:
+		M["godai"] = gd + 1
+		ring = gd
 	if victory and S["asc"] == M["ascMax"] and M["ascMax"] < 7:
 		M["ascMax"] += 1
 		ex += "[b]Ascension %d unlocked.[/b]" % M["ascMax"]
@@ -1179,7 +1185,7 @@ func end_run(victory: bool) -> Dictionary:
 	var na := check_ach()
 	if na.size():
 		ex += ("\n" if ex != "" else "") + ach_txt(na)
-	var out := {"h": h, "heat": heat, "ex": ex, "st": S["st"] - 1 if S["st"] > D.NS else S["st"], "wins": S["wins"], "losses": S["losses"], "name": S["name"], "lk": S["lk"], "cls": S["cls"], "wr": wr_of()}
+	var out := {"h": h, "heat": heat, "ex": ex, "st": S["st"] - 1 if S["st"] > D.NS else S["st"], "wins": S["wins"], "losses": S["losses"], "name": S["name"], "lk": S["lk"], "cls": S["cls"], "wr": wr_of(), "ring": ring}
 	S = null
 	save()
 	return out
