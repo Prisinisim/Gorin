@@ -3406,7 +3406,7 @@ func collections_screen() -> void:
 		for k in D.LOCK:
 			if D.LOCK[k] == id:
 				extra = " · opens %s" % D.LEGD[k]["n"]
-		rt(ac, "%s [b]%s[/b] %s\n%s" % ["[color=#2f7d32]✓[/color]" if done else "[color=#9a8b74]○[/color]", a["n"], mute("+%d Honor%s" % [a["h"], extra]), mute(a["d"])])
+		rt(ac, "%s [b]%s[/b] %s\n%s" % ["[color=#a3201c][b]済[/b][/color]" if done else "[color=#b9ab92]未[/color]", a["n"], mute("+%d Honor%s" % [a["h"], extra]), mute(a["d"])])
 	# kago scroll
 	var kc := card()
 	sect(kc, "Kago scroll", "巻", "Every blessing you have found. Unfound kago stay hidden.")
