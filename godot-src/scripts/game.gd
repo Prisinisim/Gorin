@@ -205,6 +205,8 @@ func _after_load() -> void:
 		M["deep"] = 0
 	if not M.has("heatMax"):
 		M["heatMax"] = 0
+	if str(M.get("pid", "")) == "":
+		M["pid"] = new_pid()
 	check_ach()
 
 # ---------- collections, achievements, curses, daily shrine ----------
@@ -336,6 +338,18 @@ func _seed_daily(tag: String) -> bool:
 		return false
 	seed(hash("%s:%s" % [S["daily"], tag]))
 	return true
+
+## A random id for the online board, one per save slot, so a player's rows can be shown as theirs.
+func new_pid() -> String:
+	var b := Crypto.new().generate_random_bytes(16)
+	b[6] = (b[6] & 0x0f) | 0x40
+	b[8] = (b[8] & 0x3f) | 0x80
+	var hx := b.hex_encode()
+	return "%s-%s-%s-%s-%s" % [hx.substr(0, 8), hx.substr(8, 4), hx.substr(12, 4), hx.substr(16, 4), hx.substr(20, 12)]
+
+## The day's score waiting to go up to the online board, if any.
+func daily_pending() -> Dictionary:
+	return M.get("dpost") if M.get("dpost") is Dictionary else {}
 
 func daily_score(st: int, lvl: int) -> int:
 	return (st - 1) * 100 + lvl
@@ -1150,6 +1164,7 @@ func end_run(victory: bool) -> Dictionary:
 		var cleared: int = S["st"] - 1
 		M["daily"][dk] = {"st": cleared, "lvl": S["lvl"], "score": daily_score(cleared + 1, S["lvl"]), "name": S["name"]}
 		ex += "[b]Daily shrine score: %d[/b] (%d stages, level %d). " % [M["daily"][dk]["score"], cleared, S["lvl"]]
+		M["dpost"] = {"day": dk, "player": M["pid"], "name": (str(S["name"]).strip_edges().left(14) if str(S["name"]).strip_edges() != "" else "Nameless"), "score": M["daily"][dk]["score"], "stages": cleared, "lvl": S["lvl"]}
 		# keep the last 30 days
 		var ks: Array = M["daily"].keys()
 		ks.sort()

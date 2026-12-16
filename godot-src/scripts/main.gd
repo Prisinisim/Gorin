@@ -2515,6 +2515,8 @@ func shogun_choice(msg: String) -> void:
 # ---------------- end of a run ----------------
 func end_run(v: bool, msg: String, foe = null) -> void:
 	var r := G.end_run(v)
+	if not G.daily_pending().is_empty():
+		_daily_post(func(_ok): pass)
 	A.music("calm")
 	clear(true)
 	if v or foe == null:
@@ -3284,20 +3286,79 @@ func daily_screen() -> void:
 		btn(c, "Back to your run", func(): ui(), "AltButton").size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	else:
 		big_go(app, ["神社", "Climb today's shrine"], "One climb · everyone gets the same", func(): create_screen(true), "daily")
+	# the two shared boards, filled in when the scores arrive
+	var boards := []
+	for b in [["Today's board", "番", "The best climbs today, from every player."], ["All-time board", "極", "The best shrine climbs on any day."]]:
+		var bc := card()
+		sect(bc, b[0], b[1], b[2])
+		var body := VBoxContainer.new()
+		body.add_theme_constant_override("separation", 2)
+		bc.add_child(body)
+		boards.append(body)
+	# your own best five, kept in this save slot
 	var hc := card()
-	sect(hc, "Your shrine scores", "記", "Kept in this save slot.")
+	sect(hc, "Your top 5", "己", "Your best shrine climbs in this save slot.")
 	var ks: Array = G.M["daily"].keys()
-	ks.sort()
-	ks.reverse()
+	ks.sort_custom(func(a, b): return int(G.M["daily"][a]["score"]) > int(G.M["daily"][b]["score"]) or (int(G.M["daily"][a]["score"]) == int(G.M["daily"][b]["score"]) and a > b))
 	if ks.is_empty():
 		lbl(hc, "No shrine climbs yet.", "Mute")
-	var best := 0
-	for k in ks:
-		best = maxi(best, int(G.M["daily"][k]["score"]))
-	for k in ks.slice(0, 10):
-		var e: Dictionary = G.M["daily"][k]
-		rt(hc, "%s  [b]%d[/b] %s" % [k, e["score"], mute("· %d stages · level %d%s" % [e["st"], e["lvl"], " · best" if int(e["score"]) == best else ""])])
+	for i in mini(5, ks.size()):
+		var e: Dictionary = G.M["daily"][ks[i]]
+		rt(hc, "%d.  [b]%d[/b] %s" % [i + 1, e["score"], mute("· %s · %d stages · level %d" % [ks[i], e["st"], e["lvl"]])])
+	var rb := btn(app, "Refresh the boards", func(): pass, "AltButton")
+	rb.name = "refresh"
+	rb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	hall_link(app)
+	var load_boards := func():
+		for body in boards:
+			for ch in body.get_children():
+				ch.queue_free()
+			lbl(body, "Loading…" if Online.on() else "The online boards aren't connected yet. Your scores are saved and will go up once they are.", "Mute")
+		_daily_post(func(_ok):
+			var q := "select=name,score,stages,lvl,day,player&order=score.desc,created_at.asc&limit=10"
+			for k in 2:
+				var body: VBoxContainer = boards[k]
+				Online.fetch(self, ("day=eq.%s&" % dk if k == 0 else "") + q, func(rows):
+					if not is_instance_valid(body):
+						return
+					_fill_board(body, rows, k == 1)))
+	rb.pressed.connect(load_boards)
+	load_boards.call()
+
+## Sends the day's score that is waiting, if any, then calls done(true when nothing waits).
+func _daily_post(done: Callable) -> void:
+	var row := G.daily_pending()
+	if row.is_empty() or not Online.on():
+		done.call(row.is_empty())
+		return
+	Online.post(self, row, func(ok):
+		if ok and G.daily_pending().get("day") == row["day"]:
+			G.M.erase("dpost")
+			G.save()
+		done.call(ok))
+
+func _fill_board(body: VBoxContainer, rows, all_time: bool) -> void:
+	for ch in body.get_children():
+		ch.queue_free()
+	if not Online.on():
+		lbl(body, "The online boards aren't connected yet. Your scores are saved and will go up once they are.", "Mute")
+		return
+	if rows == null:
+		lbl(body, "Couldn't reach the board. Check your connection and refresh.", "Mute")
+		return
+	if rows.is_empty():
+		lbl(body, "No scores yet. Be the first." if not all_time else "No scores yet.", "Mute")
+		return
+	var pid := str(G.M.get("pid", ""))
+	for i in rows.size():
+		var r: Dictionary = rows[i]
+		var me := str(r.get("player", "")) == pid
+		var nm := G.esc(str(r.get("name", "?")).left(14))
+		var extra := "· %d stages · level %d" % [int(r.get("stages", 0)), int(r.get("lvl", 1))]
+		if all_time:
+			extra += " · %s" % str(r.get("day", ""))
+		var t := "%d.  [b]%d[/b]  %s %s" % [i + 1, int(r.get("score", 0)), ("[color=#8b2a24][b]%s (you)[/b][/color]" % nm) if me else nm, mute(extra)]
+		rt(body, t)
 
 # ---------------- collections ----------------
 func collections_screen() -> void:

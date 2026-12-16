@@ -21,7 +21,7 @@ A single-player samurai idle RPG that runs in the browser. Create a samurai, cli
 - **Honor and ascension.** Every run earns Honor to spend on permanent upgrades in the Hall of Legacy, and temple offerings turn gold into Honor mid-run. Beating the game unlocks ascension levels, each adding a new handicap, up to seven.
 - **Curses.** After your first clear, add curses in the Hall, Hades style: tougher rivals, less gold, no rest, quieter gods. Every point of heat adds 10% Honor.
 - **The endless climb.** Beat the last warlord and keep climbing past stage 35 for more Honor and an endless record.
-- **Daily shrine.** One climb a day with the same rivals and kago for everyone, scored by stages cleared and level.
+- **Daily shrine.** One climb a day with the same rivals and kago for everyone, scored by stages cleared and level. Shared boards for today and all time, plus your own top 5 (setup in ONLINE.md).
 - **Collections.** A kago scroll, an armoury, the rivals you have beaten and 19 achievements, five of which open new legendary kago.
 - **Three save slots.** Keep up to three samurai, and move a save to another device with a backup code.
 

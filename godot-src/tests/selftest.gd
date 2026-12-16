@@ -519,6 +519,18 @@ func endgame() -> void:
 	m.daily_screen()
 	await wait(0.3)
 	await shot("daily")
+	# the shared boards, against a stand-in for the online service
+	Online.url = "http://127.0.0.1:8765"
+	Online.key = "sb_publishable_test"
+	print("ONLINE pending ", G.daily_pending())
+	m.daily_screen()
+	await wait(2.5)
+	await shot("daily_online")
+	print("ONLINE pending after ", G.daily_pending())
+	if not G.daily_pending().is_empty():
+		errs.append("daily post")
+	Online.url = ""
+	Online.key = ""
 	# collections and achievements
 	print("ACH ", G.M["ach"].keys())
 	m.collections_screen()
