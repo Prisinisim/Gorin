@@ -1645,7 +1645,7 @@ func kago_popup(offer: Array, on_pick: Callable, title := "The gods offer a bles
 			if not down or picked[0] or ov.modulate.a < 0.99:
 				return
 			picked[0] = true
-			A.play("level")
+			A.play("kago")
 			FX.flash(pn, Color(1, 0.95, 0.8, 0.8), 0.35)
 			FX.burst(pn, gc.lightened(0.3), 24)
 			var tc := ov.create_tween()

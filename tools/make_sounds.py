@@ -367,6 +367,24 @@ def effects():
         mix_into(x, pluck(hz(m), 1.8, 0.35), 0.05 + 0.14 * k, 0.45, wrap=False)
     write_wav("level", lowpass(fade_out(x, 0.5), 2800), 0.7)
 
+    # picking a kago: a soft splash into a stone basin, a few droplets falling back, then a clear
+    # singing bowl and a high koto note ringing over the water (he wanted water, not wind)
+    sec = 2.6
+    n = int(sec * SR)
+    x = np.zeros(n)
+    m = int(0.45 * SR)
+    tt = t_of(0.45)
+    body = highpass(lowpass(rng.normal(0, 1, m), 2400), 350)
+    body *= np.minimum(1, tt / 0.006) * np.exp(-tt / 0.07)      # quick start, fast fade: a splash, not a breeze
+    fizz = highpass(lowpass(rng.normal(0, 1, m), 6000), 2500) * np.exp(-tt / 0.03) * 0.25
+    gulp = np.sin(2 * np.pi * np.cumsum(180 * (1 + 0.8 * (1 - np.exp(-tt / 0.04)))) / SR) * np.exp(-tt / 0.05) * 0.5
+    mix_into(x, body + fizz + gulp, 0.0, 0.55, wrap=False)
+    for at, note, g in ((0.09, 79, 0.5), (0.17, 86, 0.35), (0.26, 74, 0.4), (0.38, 81, 0.25), (0.55, 86, 0.18)):
+        mix_into(x, drop(hz(note), 0.25), at, g, wrap=False)
+    mix_into(x, rin(hz(74), 2.0, d=1.1, soft=0.5), 0.22, 0.38, wrap=False)
+    mix_into(x, pluck(hz(81), 1.6, 0.4), 0.42, 0.3, wrap=False)
+    write_wav("kago", lowpass(fade_out(x, 0.6), 4200), 0.7)
+
 
 # ---------------------------------------------------------------- music
 # In scale (miyako-bushi) on D: D Eb G A Bb, a calm, old-fashioned sound
