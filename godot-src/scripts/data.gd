@@ -34,8 +34,8 @@ var FN := ["Takeda", "Oda", "Mori", "Sanada", "Date", "Hattori", "Kuroda", "Ishi
 
 var CL := {
 	"ronin": {"n": "Ronin", "d": "+20% attack, +1 attack per level, +5% critical chance", "atk": 1.2, "hp": 1.0, "def": 1.0, "gold": 1.0, "crit": 0.05, "pa": 1, "ph": 0},
-	"bushi": {"n": "Bushi", "d": "+30% health, +20% defense, +8% attack, +4 health per level", "atk": 1.08, "hp": 1.3, "def": 1.2, "gold": 1.0, "crit": 0.0, "pa": 0, "ph": 4},
-	"merchant": {"n": "Merchant", "d": "+50% gold (+2% per level), +25% dojo income, +15% health, +12% attack, +10% defense", "atk": 1.12, "hp": 1.15, "def": 1.1, "gold": 1.5, "crit": 0.0, "pa": 0, "ph": 0, "idle": 1.25, "gpl": 0.02},
+	"bushi": {"n": "Bushi", "d": "+30% health, +20% defence, +8% attack, +4 health per level", "atk": 1.08, "hp": 1.3, "def": 1.2, "gold": 1.0, "crit": 0.0, "pa": 0, "ph": 4},
+	"merchant": {"n": "Merchant", "d": "+50% gold (+2% per level), +25% dojo income, +15% health, +12% attack, +10% defence", "atk": 1.12, "hp": 1.15, "def": 1.1, "gold": 1.5, "crit": 0.0, "pa": 0, "ph": 0, "idle": 1.25, "gpl": 0.02},
 }
 
 var RN := ["Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic"]
@@ -65,8 +65,8 @@ var AB_NAMES := {"crit": "Critical chance", "leech": "Lifesteal", "pierce": "Arm
 var ABP := {"w": ["crit", "leech", "pierce"], "a": [], "k": ["crit", "dodge", "mend"], "o": ["gold", "wis", "crit", "leech", "dodge", "mend", "pierce"]}
 ## Short descriptions for game words. Tap (or hover) an underlined word on an item to read one.
 var WD := {
-	"atk": ["Attack", "How hard each strike lands. A foe’s Defense blocks part of it."],
-	"def": ["Defense", "Blocks part of every hit you take."],
+	"atk": ["Attack", "How hard each strike lands. A foe’s Defence blocks part of it."],
+	"def": ["Defence", "Blocks part of every hit you take."],
 	"hp": ["Health", "How much damage you can take. It carries over between fights, so heal in the Shop."],
 	"roll": ["Roll", "How lucky this item’s stats came out, from 80% to 125% of normal for its rarity and level. On charms it also scales the abilities."],
 	"lvl": ["Item level", "Your level when the item was found. Higher levels give bigger stats and a better sell price."],
@@ -79,7 +79,7 @@ var WD := {
 	"r5": ["Mythic", "The rarest and strongest gear, with 2 abilities."],
 	"crit": ["Critical chance", "Chance for your strike to deal 1.8 times its damage."],
 	"leech": ["Lifesteal", "Heals you for this share of the damage you deal."],
-	"pierce": ["Armour piercing", "Ignores this share of the foe’s Defense (up to 80%)."],
+	"pierce": ["Armour piercing", "Ignores this share of the foe’s Defence (up to 80%)."],
 	"dodge": ["Evasion", "Chance to dodge a foe’s strike completely (up to 35% from gear)."],
 	"gold": ["Gold find", "Extra gold from every fight you win."],
 	"wis": ["Wisdom", "Extra XP from every fight you win, so you level up faster."],
@@ -140,14 +140,14 @@ var GODL := {
 var PK := {
 	"edge": {"g": "hach", "n": "Banner of War", "d": "+8% attack", "m": 5},
 	"draw": {"g": "hach", "n": "Iaijutsu", "d": "Your first strike each duel deals double damage", "m": 1},
-	"breaker": {"g": "hach", "n": "Armour Breaker", "d": "Your strikes ignore 6% of enemy defense", "m": 3},
+	"breaker": {"g": "hach", "n": "Armour Breaker", "d": "Your strikes ignore 6% of enemy defence", "m": 3},
 	"thun": {"g": "rai", "n": "Thunderclap", "d": "12% chance per strike to call lightning for +50% of your attack", "m": 3},
 	"eagle": {"g": "rai", "n": "Storm Eye", "d": "+10% critical hit chance", "m": 3},
 	"rage": {"g": "rai", "n": "Thunder Drum", "d": "After you are hit, your next strike deals 25% more damage", "m": 3},
 	"wind": {"g": "fuj", "n": "Wind Step", "d": "7% chance to dodge an attack", "m": 3},
 	"kaeshi": {"g": "fuj", "n": "Kaeshi", "d": "20% chance to counter-strike when hit", "m": 2},
 	"gale": {"g": "fuj", "n": "Gale Blade", "d": "15% chance per strike for a second quick slash at half damage", "m": 3},
-	"skin": {"g": "sus", "n": "Serpent Hide", "d": "+8% defense", "m": 5},
+	"skin": {"g": "sus", "n": "Serpent Hide", "d": "+8% defence", "m": 5},
 	"vigor": {"g": "sus", "n": "Iron Body", "d": "+10% health", "m": 5},
 	"scales": {"g": "sus", "n": "Orochi Scales", "d": "Take 4% less damage", "m": 3},
 	"blood": {"g": "ama", "n": "Sun’s Mercy", "d": "Heal 10% of the damage you deal", "m": 3},
@@ -167,8 +167,8 @@ var PK := {
 	"ember": {"g": "kag", "n": "Ember Blade", "d": "15% chance per strike to set the foe ablaze: they burn for a quarter of your attack each turn, for 3 turns", "m": 3},
 	"blaze": {"g": "kag", "n": "Wildfire", "d": "Your strikes deal 10% more to a burning foe", "m": 3},
 	"kindle": {"g": "kag", "n": "Kindling", "d": "Your burns deal 30% more damage", "m": 2},
-	"stone": {"g": "oya", "n": "Rooted Stance", "d": "Each hit you take adds a stone stack (up to 5) that raises your defense 4% for the duel", "m": 3},
-	"quake": {"g": "oya", "n": "Earthshaker", "d": "Your strikes add 15% of your defense as extra damage", "m": 3},
+	"stone": {"g": "oya", "n": "Rooted Stance", "d": "Each hit you take adds a stone stack (up to 5) that raises your defence 4% for the duel", "m": 3},
+	"quake": {"g": "oya", "n": "Earthshaker", "d": "Your strikes add 15% of your defence as extra damage", "m": 3},
 	"boulder": {"g": "oya", "n": "Unmoving Mountain", "d": "The first enemy strike each duel does no damage (the first two at rank II)", "m": 2},
 }
 
@@ -188,8 +188,8 @@ var LEGD := {
 	"cyclone": {"g": ["fuj", "rai"], "req": ["gale", "eagle"], "n": "Fujin’s Cyclone", "d": "Gale Blade strikes twice as often, and after each dodge your next strike deals 40% more"},
 }
 
-var TW := {"wound": ["Wounded", "25% less health"], "clumsy": ["Clumsy", "misses 20% of strikes"], "bare": ["Unarmoured", "30% less defense"], "rusty": ["Rusty blade", "20% less attack"]}
-var TS := {"plate": ["Plate armour", "40% more defense"], "fury": ["Fury", "25% more attack"], "counter": ["Counter-strike", "25% chance to hit back"], "regen": ["Regeneration", "heals 3% health per turn"], "duelist": ["Duelist", "20% critical hits"], "standfast": ["Stand fast", "survives one fatal blow"]}
+var TW := {"wound": ["Wounded", "25% less health"], "clumsy": ["Clumsy", "misses 20% of strikes"], "bare": ["Unarmoured", "30% less defence"], "rusty": ["Rusty blade", "20% less attack"]}
+var TS := {"plate": ["Plate armour", "40% more defence"], "fury": ["Fury", "25% more attack"], "counter": ["Counter-strike", "25% chance to hit back"], "regen": ["Regeneration", "heals 3% health per turn"], "duelist": ["Duelist", "20% critical hits"], "standfast": ["Stand fast", "survives one fatal blow"]}
 
 var BOSS := ["Tomoe the Bandit Queen", "Kuro the Iron Monk", "Oda the Warlord", "Akechi the Shadow", "Shogun Ashikaga"]
 var RK := ["Ashigaru", "Samurai", "Hatamoto", "Gokenin", "Taisho", "Karo", "Daimyo", "Bannerman", "Warlord", "Shogun"]
@@ -332,7 +332,7 @@ const SAYINGS := [
 
 # ---------- curses, achievements, intro (the endgame) ----------
 ## Curses: chosen in the Hall once the climb has been cleared. Each rank is one heat,
-## and every heat adds 10% Honor at the end of the run. m is the most ranks.
+## and every heat adds 10% Honour at the end of the run. m is the most ranks.
 var CU := {
 	"hp": {"n": "Thick Hides", "k": "厚", "d": "Rivals have %d%% more health", "per": 15, "m": 3},
 	"atk": {"n": "Sharp Steel", "k": "鋭", "d": "Rivals have %d%% more attack", "per": 10, "m": 3},
@@ -348,7 +348,7 @@ var CU := {
 ## Legendary kago that start locked; each opens with the achievement named here.
 var LOCK := {"moontide": "boss1", "pyre": "boss3", "mountain": "clear", "plague": "kago20", "cyclone": "asc3"}
 
-## Achievements: name, what to do, and the Honor it pays once.
+## Achievements: name, what to do, and the Honour it pays once.
 var ACH := {
 	"duel1": {"n": "First Blood", "d": "Win your first duel.", "h": 5},
 	"boss1": {"n": "The Pass Is Open", "d": "Defeat the first warlord.", "h": 10},
@@ -371,13 +371,13 @@ var ACH := {
 	"daily7": {"n": "Seven Dawns", "d": "Finish 7 daily shrine climbs.", "h": 30},
 }
 
-var INTRO := "The old shogun is dead, and five warlords hold the mountain road to his empty seat.\n\nYou are a samurai at the foot of the mountain, with a bamboo sword and one life. Climb thirty-five stages, earn the blessings of the gods, and take the seat for yourself.\n\nAn old monk keeps the temples along the road. Each time you reach the top, he will teach you one of the five rings: earth, water, fire, wind and sky.\n\nIf you fall, your Honor remains, and the next climb starts a little stronger."
+var INTRO := "The old shogun is dead, and five warlords hold the mountain road to his empty seat.\n\nYou are a samurai at the foot of the mountain, with a bamboo sword and one life. Climb thirty-five stages, earn the blessings of the gods, and take the seat for yourself.\n\nAn old monk keeps the temples along the road. Each time you reach the top, he will teach you one of the five rings: earth, water, fire, wind and sky.\n\nIf you fall, your Honour remains, and the next climb starts a little stronger."
 
 ## How to play, one page at a time: kanji, title, text.
 var HOWTO := [
 	["道", "The climb", "Each stage, choose one of three rivals: Easy, Fair or Hard. Harder rivals pay more gold and XP. A warlord blocks the road every seventh stage, and some stages hide an ambush you can’t turn down."],
-	["闘", "Duels", "Duels play out on their own. Health, attack, defense and critical chance decide them. Read each rival’s weaknesses and strengths before you choose. Lose a duel and the run ends, so rest when you’re hurt."],
+	["闘", "Duels", "Duels play out on their own. Health, attack, defence and critical chance decide them. Read each rival’s weaknesses and strengths before you choose. Lose a duel and the run ends, so rest when you’re hurt."],
 	["加護", "Kago", "Each level, the gods offer kago, blessings that change how you fight. Two kago from the right pair of gods can open a legendary kago, so build around one or two gods."],
 	["刀", "Gear and gold", "Buy chests in the Shop and wear the best weapon, armour, helmet and charm in Gear, then forge them stronger. Train in the Dojo for gold, and hire retainers to fight beside you."],
-	["誉", "Honor", "When a run ends you earn Honor. Spend it in the Hall of Legacy on lasting upgrades. Clear the climb to open ascensions, curses, the endless climb and more Honor. The daily shrine gives everyone the same climb each day."],
+	["誉", "Honour", "When a run ends you earn Honour. Spend it in the Hall of Legacy on lasting upgrades. Clear the climb to open ascensions, curses, the endless climb and more Honour. The daily shrine gives everyone the same climb each day."],
 ]

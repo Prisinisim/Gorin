@@ -1,5 +1,5 @@
 extends Node
-## Game state and rules. M is the meta save (Honor, legacy, ascensions), S is the current run (or null).
+## Game state and rules. M is the meta save (Honour, legacy, ascensions), S is the current run (or null).
 
 const SAVE_PATH := "user://samurai-rank.json"
 
@@ -284,7 +284,7 @@ func _ach_met(id: String) -> bool:
 		"daily7": return M["daily"].size() >= 7
 	return false
 
-## Unlocks every achievement now met, pays its Honor, and returns the new ones' ids.
+## Unlocks every achievement now met, pays its Honour, and returns the new ones' ids.
 func check_ach() -> Array:
 	var got := []
 	for id in D.ACH:
@@ -298,7 +298,7 @@ func check_ach() -> Array:
 func ach_txt(ids: Array) -> String:
 	var o := []
 	for id in ids:
-		var t := "[b]Achievement: %s[/b] (+%d Honor)" % [D.ACH[id]["n"], D.ACH[id]["h"]]
+		var t := "[b]Achievement: %s[/b] (+%d Honour)" % [D.ACH[id]["n"], D.ACH[id]["h"]]
 		for k in D.LOCK:
 			if D.LOCK[k] == id:
 				t += ". New starting kago: %s" % D.LEGD[k]["n"]
@@ -742,7 +742,7 @@ func offer() -> String:
 	S["tph"] = int(S.get("tph", 0)) + h
 	M["honor"] += h
 	save()
-	return "[b]The temple bell sounds.[/b] The monks bank %d Honor in your name (total %d)." % [h, M["honor"]]
+	return "[b]The temple bell sounds.[/b] The monks bank %d Honour in your name (total %d)." % [h, M["honor"]]
 
 # ---------- the travelling merchant ----------
 func mi_get() -> Dictionary:
@@ -1097,6 +1097,12 @@ func new_run(name: String, g: String, cls: String, lk: Dictionary, lp: Array = [
 		"cu": {} if daily or not curses_open() else M["cu"].duplicate(), "daily": today() if daily else ""}
 	if daily:
 		S["asc"] = 0
+	else:
+		# dojo training carries over between runs at the same ascension
+		var dj = M.get("dojo")
+		if dj is Dictionary and int(dj.get("asc", -1)) == int(S["asc"]) and dj.get("dj") is Array and dj["dj"].size() == 5:
+			S["dj"] = dj["dj"].duplicate()
+			S["tl"] = int(dj.get("tl", 0))
 	for k in lp:
 		S["pk"][k] = 1
 		for r in D.LEGD[k]["req"]:
@@ -1145,7 +1151,11 @@ func win_fight(me_hp: int, f: Dictionary, st: Dictionary) -> String:
 	save()
 	return msg
 
-## Ends the run, banks Honor and returns the summary used by the end screens.
+## How many hearts the health row shows: three to start, one more every four levels, ten at most.
+func heart_n() -> int:
+	return clampi(3 + int(S["lvl"]) / 4, 3, 10) if S != null else 3
+
+## Ends the run, banks Honour and returns the summary used by the end screens.
 func end_run(victory: bool) -> Dictionary:
 	sync_col()
 	victory = victory or bool(S.get("clear", 0))
@@ -1164,6 +1174,8 @@ func end_run(victory: bool) -> Dictionary:
 		M["deep"] = S["st"] - 1
 		ex += "[b]New endless record: stage %d.[/b] " % M["deep"]
 	var dk := str(S.get("daily", ""))
+	if dk == "":
+		M["dojo"] = {"asc": int(S["asc"]), "dj": S["dj"].duplicate(), "tl": int(S["tl"])}
 	if dk != "" and not M["daily"].has(dk):
 		var cleared: int = S["st"] - 1
 		M["daily"][dk] = {"st": cleared, "lvl": S["lvl"], "score": daily_score(cleared + 1, S["lvl"]), "name": S["name"]}

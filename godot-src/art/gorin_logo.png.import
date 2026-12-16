@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bm8nhf6oobsy5"
-path="res://.godot/imported/gorin_logo.svg-9e8931a0330654bbcbdeee649d608fc9.ctex"
+uid="uid://bg2nntuijkdf5"
+path="res://.godot/imported/gorin_logo.png-35151cfd5dfeab1227da814e54128b0d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/gorin_logo.svg"
-dest_files=["res://.godot/imported/gorin_logo.svg-9e8931a0330654bbcbdeee649d608fc9.ctex"]
+source_file="res://art/gorin_logo.png"
+dest_files=["res://.godot/imported/gorin_logo.png-35151cfd5dfeab1227da814e54128b0d.ctex"]
 
 [params]
 
@@ -38,6 +38,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=1.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false

@@ -32,6 +32,103 @@ class Bar extends Control:
 		s.set_corner_radius_all(int(size.y / 2))
 		return s
 
+## A row of cartoon hearts for health. Each heart fills in quarters, like an old adventure game:
+## the more you level, the more hearts you get, and they beat when you're nearly out.
+class Hearts extends Control:
+	var n := 3
+	var value := 1.0
+	var shown := 1.0
+	var hs := 24.0
+	var t := 0.0
+	const FILL := Color("#e2394b")
+	const FILL_HI := Color("#ff7d86")
+	const EMPTY := Color("#5b3a35")
+	const INK := Color("#2b1714")
+	static var _shape := PackedVector2Array()
+	func _init(v := 1.0, count := 3, heart := 24.0) -> void:
+		value = clampf(v, 0, 1)
+		shown = value
+		n = maxi(1, count)
+		hs = heart
+		custom_minimum_size = Vector2(n * (hs + 3) + 2, hs + 4)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if _shape.is_empty():
+			_shape = _heart()
+	## A chubby cartoon heart in a unit box: two round lobes that meet in a shallow dip and
+	## run straight down to a softly rounded point.
+	static func _heart() -> PackedVector2Array:
+		var r := 0.27
+		var cl := Vector2(0.29, 0.37)
+		var cr := Vector2(0.71, 0.37)
+		var tip := Vector2(0.5, 0.92)
+		var dip := 0.37 - sqrt(r * r - 0.21 * 0.21)
+		var a_dip := atan2(dip - cl.y, 0.5 - cl.x)
+		# where the straight side leaves the left lobe on its way to the tip
+		var to_t := tip - cl
+		var out := PackedVector2Array()
+		var a0 := to_t.angle() + acos(r / to_t.length())
+		var a1 := a_dip + TAU
+		for i in 25:
+			var a := lerpf(a0, a1, i / 24.0)
+			out.append(cl + Vector2(cos(a), sin(a)) * r)
+		for i in range(1, 25):
+			var p: Vector2 = out[24 - i]
+			out.append(Vector2(1.0 - p.x, p.y))
+		# round off the point
+		var n := out.size()
+		var last: Vector2 = out[n - 1]
+		out.append(tip.lerp(last, 0.12) + Vector2(0, -0.005))
+		out.append(tip + Vector2(0.018, -0.01))
+		out.append(tip)
+		out.append(tip + Vector2(-0.018, -0.01))
+		out.append(tip.lerp(out[0], 0.12) + Vector2(0, -0.005))
+		return out
+	func set_value(v: float) -> void:
+		value = clampf(v, 0, 1)
+		create_tween().tween_property(self, "shown", value, 0.35)
+	func _process(d: float) -> void:
+		t += d
+		queue_redraw()
+	func _poly(o: Vector2, k: float) -> PackedVector2Array:
+		var out := PackedVector2Array()
+		for q in _shape:
+			out.append(o + q * k)
+		return out
+	func _draw() -> void:
+		# whole quarters of health, so a heart is never shown full while it is not
+		var quarters := ceili(shown * n * 4 - 0.001) if shown > 0 else 0
+		var low := shown <= 0.25 and shown > 0
+		for i in n:
+			var k := hs
+			var o := Vector2(1 + i * (hs + 3), 2)
+			var fq := clampi(quarters - i * 4, 0, 4)
+			# the last heart with health in it beats when you're low
+			if low and fq > 0 and quarters - i * 4 <= 4:
+				var b := 1.0 + 0.12 * maxf(0.0, sin(t * 7.0))
+				o -= Vector2(hs, hs) * (b - 1.0) / 2.0
+				k *= b
+			var h := _poly(o, k)
+			# soft shadow, empty heart, then the filled quarters
+			draw_colored_polygon(_poly(o + Vector2(0, 2), k), Color(0, 0, 0, 0.18))
+			draw_colored_polygon(h, EMPTY)
+			if fq > 0:
+				var c := o + Vector2(0.5, 0.5) * k
+				var big := k * 2.0
+				# quarters fill bottom-left, top-left, top-right, bottom-right
+				var rects := [Rect2(c.x - big, c.y, big, big), Rect2(c.x - big, c.y - big, big, big), Rect2(c.x, c.y - big, big, big), Rect2(c.x, c.y, big, big)]
+				for j in fq:
+					var r: Rect2 = rects[j]
+					var box := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+					for piece in Geometry2D.intersect_polygons(h, box):
+						draw_colored_polygon(piece, FILL)
+				# a lighter cheek and a little white shine on the left lobe
+				if fq >= 2:
+					draw_circle(o + Vector2(0.3, 0.34) * k, k * 0.14, FILL_HI)
+					draw_circle(o + Vector2(0.25, 0.29) * k, k * 0.07, Color(1, 1, 1, 0.95))
+			var line := h.duplicate()
+			line.append(h[0])
+			draw_polyline(line, INK, maxf(1.5, k / 14.0), true)
+
 ## A sword trail that sweeps across a fighter.
 class Slash extends Control:
 	var c := Color.WHITE

@@ -506,7 +506,8 @@ func ui(msg := "") -> void:
 	var st := G.stats()
 	S["hp"] = mini(S["hp"], st["hp"])
 	clear()
-	var top := hrow(card())
+	var topc := card()
+	var top := hrow(topc)
 	var tl := lbl(top, G.st_txt(), "H2")
 	tl.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	tl.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -514,6 +515,12 @@ func ui(msg := "") -> void:
 	ol.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	gold_rt = rt(top, "")
 	gold_rt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# health as a row of hearts
+	var hr := hrow(topc, 8)
+	var hearts := FX.Hearts.new(float(S["hp"]) / st["hp"], G.heart_n(), 26.0)
+	hearts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hr.add_child(hearts)
+	lbl(hr, "%d / %d" % [S["hp"], st["hp"]], "Mute").size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var tabs := hrow(app, 4)
 	for t in [["q", "Quest"], ["d", "Dojo"], ["s", "Shop"], ["r", "Retainers"], ["g", "Gear"], ["h", "Hero"]]:
 		var key: String = t[0]
@@ -869,12 +876,12 @@ func ret_card() -> void:
 func temple_card() -> void:
 	var S = G.S
 	var c := card()
-	sect(c, "Mountain temple", "寺", "Make an offering and the monks bank Honor for you at once, so you keep it even if you fall. Each offering this run costs more than the last.")
+	sect(c, "Mountain temple", "寺", "Make an offering and the monks bank Honour for you at once, so you keep it even if you fall. Each offering this run costs more than the last.")
 	var r := hrow(c)
 	var tp := int(S.get("tp", 0))
-	rt(r, "Offering\n" + mute(("Made %d this run · +%d Honor" % [tp, int(S.get("tph", 0))]) if tp else "None made this run"))
+	rt(r, "Offering\n" + mute(("Made %d this run · +%d Honour" % [tp, int(S.get("tph", 0))]) if tp else "None made this run"))
 	var tc := G.tcost_t()
-	btn(r, "+%d Honor · %s gold" % [G.t_hon(), G.fmt(tc)], func():
+	btn(r, "+%d Honour · %s gold" % [G.t_hon(), G.fmt(tc)], func():
 		var m := G.offer()
 		if m != "":
 			ui(m), "", S["gold"] < tc, tc)
@@ -920,7 +927,7 @@ func tab_d() -> void:
 	tb.button_down.connect(func(): tb.scale = Vector2(0.97, 0.97))
 	tb.button_up.connect(func(): tb.scale = Vector2.ONE)
 	tb.resized.connect(func(): tb.pivot_offset = tb.size / 2)
-	lbl(c, "Training pays only a trickle. The real income comes from your students: each kind earns 1.5 times as much at 10, 25, 50 and 100 owned. Your dojo keeps earning while you are away (up to 2 hours).", "Mute", true)
+	lbl(c, "Training pays only a trickle. The real income comes from your students: each kind earns 1.5 times as much at 10, 25, 50 and 100 owned. Your dojo keeps earning while you are away (up to 2 hours). Your students and focus stay with you after a fall and start over when you climb a new ascension.", "Mute", true)
 	var u := card()
 	sect(u, "Dojo upgrades", "鍛", "Sharpen your focus and take on students.")
 	var r := hrow(u)
@@ -963,7 +970,7 @@ func tip_text(c: Dictionary) -> String:
 		var kd: float = D.RMU[r] * (1 + 0.5 * S["lvl"])
 		var kh: float = D.RMU[r] * (5 + 2 * S["lvl"])
 		var na := G.ab_n("o", r)
-		out += "[b]%s[/b]\nWeapons: %d–%d attack%s\nArmour: %d–%d defense, %d–%d health\nHelmets: %d–%d defense, %d–%d health\nCharms: %d %s\n" % [G.col("%s · %d%%" % [D.RN[r], p], D.RC[r]), roundi(w * 0.8), roundi(w * 1.25), (", %d ability" % (2 if r >= 4 else 1)) if r >= 2 else "", roundi(d * 0.8), roundi(d * 1.25), roundi(h * 0.8), roundi(h * 1.25), roundi(kd * 0.8), roundi(kd * 1.25), roundi(kh * 0.8), roundi(kh * 1.25), na, "abilities" if na > 1 else "ability"]
+		out += "[b]%s[/b]\nWeapons: %d–%d attack%s\nArmour: %d–%d defence, %d–%d health\nHelmets: %d–%d defence, %d–%d health\nCharms: %d %s\n" % [G.col("%s · %d%%" % [D.RN[r], p], D.RC[r]), roundi(w * 0.8), roundi(w * 1.25), (", %d ability" % (2 if r >= 4 else 1)) if r >= 2 else "", roundi(d * 0.8), roundi(d * 1.25), roundi(h * 0.8), roundi(h * 1.25), roundi(kd * 0.8), roundi(kd * 1.25), roundi(kh * 0.8), roundi(kh * 1.25), na, "abilities" if na > 1 else "ability"]
 	return out + mute("Each rarity has 5 designs of every kind of gear. Every item rolls its own stats.")
 
 func tab_s() -> void:
@@ -1145,7 +1152,7 @@ func tab_h() -> void:
 	gr.columns = 2
 	gr.add_theme_constant_override("h_separation", 16)
 	ac.add_child(gr)
-	for pr in [["Health", "%d / %d" % [S["hp"], st["hp"]]], ["Attack", str(st["atk"])], ["Defense", str(st["def"])], ["Critical chance", "%d%%" % roundi(st["crit"] * 100)],
+	for pr in [["Health", "%d / %d" % [S["hp"], st["hp"]]], ["Attack", str(st["atk"])], ["Defence", str(st["def"])], ["Critical chance", "%d%%" % roundi(st["crit"] * 100)],
 			["Lifesteal", "%d%%" % roundi(st["leech"] * 100)], ["Armour piercing", "%d%%" % roundi(st["pierce"] * 100)], ["Evasion", "%d%%" % roundi((st["dodge"] + 0.07 * G.pk("wind")) * 100)],
 			["Healing after a win", "%d%%" % roundi(G.ab_s("mend") * 100)], ["XP bonus", "+%d%%" % roundi(((1 + 0.2 * G.pk("scholar")) * (1 + G.ab_s("wis")) - 1) * 100)], ["Gold bonus", "%+d%%" % roundi((G.gold_mult() - 1) * 100)],
 			["Power rating", str(G.pw(st["hp"], st["atk"], st["def"]))], ["Experience", "%d / %d" % [S["xp"], G.need()]]]:
@@ -1156,7 +1163,7 @@ func tab_h() -> void:
 		gr.add_child(v)
 	perk_cards()
 	var rc := card()
-	sect(rc, "This run", "旅", "Wins %d · Defeats %d · Ascension %d · Honor banked %d%s" % [S["wins"], S["losses"], S["asc"], G.M["honor"], G.lp_txt()])
+	sect(rc, "This run", "旅", "Wins %d · Defeats %d · Ascension %d · Honour banked %d%s" % [S["wins"], S["losses"], S["asc"], G.M["honor"], G.lp_txt()])
 
 func perk_cards() -> void:
 	var own := false
@@ -1191,7 +1198,6 @@ func perk_cards() -> void:
 
 func perk_pick(msg: String) -> void:
 	var S = G.S
-	A.play("level")
 	var av = S.get("off")
 	var ok: bool = av is Array and av.size() > 0 and av.all(func(k): return D.PK.has(k) or D.LEGD.has(k))
 	if not ok:
@@ -1331,7 +1337,7 @@ func cust_ui(el: VBoxContainer, l: Dictionary, cb: Callable, cls: String, pv = n
 ## The game's logo: the gorinto (five-ring stone pagoda) over a red sun, the name and 五輪.
 func logo_title(parent: Control, on_dark := false) -> void:
 	var tr := TextureRect.new()
-	tr.texture = load("res://art/gorin_logo.svg")
+	tr.texture = load("res://art/gorin_logo.png")
 	tr.custom_minimum_size = Vector2(150, 150)
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -1377,7 +1383,7 @@ func hall(msg := "", keep := false) -> void:
 	if not keep or _hall_goq == null:
 		_hall_goq = G.pick(D.GOQ)
 	logo_title(app)
-	lbl(app, "Climb %d stages and defeat five warlords to become Shogun. You have one life: fall once and the run ends, but your Honor lasts." % D.NS, "Mute", true)
+	lbl(app, "Climb %d stages and defeat five warlords to become Shogun. You have one life: fall once and the run ends, but your Honour lasts." % D.NS, "Mute", true)
 	if msg != "":
 		rt(card(), msg)
 	big_go(app, _hall_goq, ("Begin a new run · best stage %d" % M["best"]) if int(M["best"]) else "Begin your first run", create_screen)
@@ -1387,8 +1393,8 @@ func hall(msg := "", keep := false) -> void:
 		var b := btn(hr, o[0], o[1], "AltButton")
 		b.name = o[0].split(" ")[0].to_lower()
 	var c := card()
-	var ht := sect(c, "Hall of Legacy", "誉", "Best stage: %d. Honor permanently strengthens every future run." % M["best"])
-	rt(ht, "Honor [b]%d[/b]" % M["honor"])
+	var ht := sect(c, "Hall of Legacy", "誉", "Best stage: %d. Honour permanently strengthens every future run." % M["best"])
+	rt(ht, "Honour [b]%d[/b]" % M["honor"])
 	for g in D.LG:
 		var r := G.lg(g["k"])
 		var cost := 5 * (r + 1)
@@ -1397,7 +1403,7 @@ func hall(msg := "", keep := false) -> void:
 		rt(rw, "[b]%s[/b] %s\n%s" % [g["n"], mute("%d/%d" % [r, g["m"]]), mute(g["d"])])
 		var key: String = g["k"]
 		var mx: int = g["m"]
-		btn(rw, "Max" if r >= mx else "%d Honor" % cost, func():
+		btn(rw, "Max" if r >= mx else "%d Honour" % cost, func():
 			if M["honor"] >= cost and G.lg(key) < mx:
 				M["honor"] -= cost
 				M["leg"][key] = G.lg(key) + 1
@@ -1405,7 +1411,7 @@ func hall(msg := "", keep := false) -> void:
 				A.play("coin")
 				hall(msg, true), "", r >= mx or M["honor"] < cost)
 	var ac := card()
-	sect(ac, "Ascension", "昇", "Beat the final boss to unlock a harder ascension. Higher ascensions earn more Honor.")
+	sect(ac, "Ascension", "昇", "Beat the final boss to unlock a harder ascension. Higher ascensions earn more Honour.")
 	var f := flow(ac)
 	for i in int(M["ascMax"]) + 1:
 		var v := i
@@ -1661,7 +1667,7 @@ func kago_popup(offer: Array, on_pick: Callable, title := "The gods offer a bles
 			if not down or picked[0] or ov.modulate.a < 0.99:
 				return
 			picked[0] = true
-			A.play("kago")
+			A.play("kago", 1.1, -3.0)
 			FX.flash(pn, Color(1, 0.95, 0.8, 0.8), 0.35)
 			FX.burst(pn, gc.lightened(0.3), 24)
 			var tc := ov.create_tween()
@@ -1737,7 +1743,7 @@ func kago_popup(offer: Array, on_pick: Callable, title := "The gods offer a bles
 		tm.autostart = true
 		tm.timeout.connect(refit)
 		ov.add_child(tm)
-	A.play("open")
+	A.play("kago")
 
 # ---------------- chests ----------------
 func buy(ci: int, n := 1) -> void:
@@ -2120,6 +2126,8 @@ func fight(i: int) -> void:
 	var hm := lbl(cm, "%d / %d" % [me["hp"], me["max"]], "Mute")
 	var bm := FX.Bar.new(float(me["hp"]) / me["max"], UITheme.HP)
 	cm.add_child(bm)
+	var hz := FX.Hearts.new(float(me["hp"]) / me["max"], G.heart_n(), 20.0)
+	cm.add_child(hz)
 	var sm := rt(cm, "", 15)
 	rt(cf, "[b]%s[/b]" % f["n"])
 	var hf := lbl(cf, "%d / %d" % [fo["hp"], fo["max"]], "Mute")
@@ -2141,6 +2149,7 @@ func fight(i: int) -> void:
 		FX.quake(sframe)
 	var bars := func():
 		bm.set_value(float(me["hp"]) / me["max"])
+		hz.set_value(float(me["hp"]) / me["max"])
 		bf.set_value(float(fo["hp"]) / fo["max"])
 		hm.text = "%d / %d" % [me["hp"], me["max"]]
 		hf.text = "%d / %d" % [fo["hp"], fo["max"]]
@@ -2509,14 +2518,14 @@ func end_fight(won: bool, me: Dictionary, f: Dictionary, st: Dictionary, msg := 
 		fin.call()
 
 ## After the last warlord falls: take the victory now, or keep climbing past the map.
-## The victory counts either way; the endless climb only adds Honor and a record.
+## The victory counts either way; the endless climb only adds Honour and a record.
 func shogun_choice(msg: String) -> void:
 	A.music("calm")
 	clear(true)
 	hero_title(app, "将軍", "You are Shogun")
 	var c := card()
 	rt(c, msg)
-	rt(c, "The seat is yours. Above the clouds the road goes on, and the warlords you cut down rise again, stronger each time.\n\nKeep climbing for more Honor and an endless record, or take your victory now. The victory counts either way.")
+	rt(c, "The seat is yours. Above the clouds the road goes on, and the warlords you cut down rise again, stronger each time.\n\nKeep climbing for more Honour and an endless record, or take your victory now. The victory counts either way.")
 	if int(G.M["deep"]):
 		lbl(c, "Your endless record: stage %d" % G.M["deep"], "Mute")
 	big_go(app, ["天道", "Keep climbing"], "The endless climb · stage %d and beyond" % G.S["st"], func():
@@ -2541,11 +2550,11 @@ func end_run(v: bool, msg: String, foe = null) -> void:
 		if msg != "":
 			rt(c, msg)
 		lbl(c, "Reached stage %d · %d wins · %d defeats" % [r["st"], r["wins"], r["losses"]], "Mute")
-		rt(c, "[b]+%d Honor[/b] %s" % [r["h"], mute("(total %d)" % G.M["honor"])])
+		rt(c, "[b]+%d Honour[/b] %s" % [r["h"], mute("(total %d)" % G.M["honor"])])
 		if r["ex"] != "":
 			rt(c, r["ex"])
 		if int(r.get("heat", 0)):
-			lbl(c, "Heat %d: +%d%% Honor from curses" % [r["heat"], r["heat"] * 10], "Mute")
+			lbl(c, "Heat %d: +%d%% Honour from curses" % [r["heat"], r["heat"] * 10], "Mute")
 		if int(r.get("ring", -1)) >= 0:
 			ring_card(int(r["ring"]), true)
 		if v:
@@ -2605,7 +2614,7 @@ func end_run(v: bool, msg: String, foe = null) -> void:
 	lg.add_theme_color_override("font_color", Color("#8b2a24"))
 	rt(txt, "[i]%s[/i]" % mute(D.SAYINGS.pick_random()), 0, true)
 	var c2 := card(txt)
-	rt(c2, mute("%d wins · reached stage %d · [b]+%d Honor[/b] (total %d)" % [r["wins"], r["st"], r["h"], G.M["honor"]]), 0, true)
+	rt(c2, mute("%d wins · reached stage %d · [b]+%d Honour[/b] (total %d)" % [r["wins"], r["st"], r["h"], G.M["honor"]]), 0, true)
 	if r["ex"] != "":
 		rt(c2, r["ex"], 0, true)
 	big_go(txt, ["七転八起", "Fall seven times, rise eight"], "Rise again · begin a new run", create_screen, "again")
@@ -3097,7 +3106,7 @@ func _menu_main(box: VBoxContainer, close: Callable) -> void:
 	# the run
 	if G.S != null:
 		var rc := card(box)
-		sect(rc, "This run", "旅", "%s. Ending the run keeps the Honor you have banked." % G.st_txt())
+		sect(rc, "This run", "旅", "%s. Ending the run keeps the Honour you have banked." % G.st_txt())
 		var eb := btn(rc, "End this run", func(): pass, "AltButton", busy)
 		eb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		if busy:
@@ -3177,7 +3186,7 @@ func _after_switch(msg := "") -> void:
 
 func _menu_saves(box: VBoxContainer, close: Callable) -> void:
 	_menu_title(box, "記録", "Save slots")
-	lbl(box, "Up to three samurai, each with their own Honor, runs and collections.", "Mute", true).add_theme_color_override("font_color", Color("#e8d9b8"))
+	lbl(box, "Up to three samurai, each with their own Honour, runs and collections.", "Mute", true).add_theme_color_override("font_color", Color("#e8d9b8"))
 	if busy:
 		lbl(box, "Finish this duel before changing slot.", "Mute", true).add_theme_color_override("font_color", Color("#ffe2a0"))
 	for i in G.SLOTS_N:
@@ -3193,7 +3202,7 @@ func _menu_saves(box: VBoxContainer, close: Callable) -> void:
 		if info.is_empty():
 			lbl(tv, "Empty", "Mute")
 		else:
-			var bits := ["%s" % info["name"], "best stage %d" % info["best"], "%d Honor" % info["honor"]]
+			var bits := ["%s" % info["name"], "best stage %d" % info["best"], "%d Honour" % info["honor"]]
 			if info["deep"]:
 				bits.append("endless %d" % info["deep"])
 			lbl(tv, " · ".join(bits), "Mute").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -3278,11 +3287,11 @@ func curse_card(msg: String) -> void:
 	var M := G.M
 	var cc := card()
 	if not G.curses_open():
-		sect(cc, "Curses", "呪", "Clear the climb once to open curses. Each curse makes the climb harder and raises the Honor you earn.")
+		sect(cc, "Curses", "呪", "Clear the climb once to open curses. Each curse makes the climb harder and raises the Honour you earn.")
 		return
 	var h := G.heat_of(M["cu"])
-	sect(cc, "Curses", "呪", "Choose curses for your next run. Each rank is one heat, and every heat adds 10%% Honor. Highest heat cleared: %d." % M["heatMax"])
-	rt(cc, "Heat [b]%d[/b] · +%d%% Honor" % [h, h * 10])
+	sect(cc, "Curses", "呪", "Choose curses for your next run. Each rank is one heat, and every heat adds 10%% Honour. Highest heat cleared: %d." % M["heatMax"])
+	rt(cc, "Heat [b]%d[/b] · +%d%% Honour" % [h, h * 10])
 	for k in D.CU:
 		var cd: Dictionary = D.CU[k]
 		var key: String = k
@@ -3455,7 +3464,7 @@ func collections_screen() -> void:
 			lbl(ec, ("未  %s · %s · next: clear the climb at ascension %d or higher" % [e["n"], e["b"], i]) if i == gd else "未  %s · %s" % [e["n"], e["b"]], "Mute")
 	# achievements
 	var ac := card()
-	sect(ac, "Achievements", "功", "Each pays Honor once. Some open new legendary kago for the start of a run.")
+	sect(ac, "Achievements", "功", "Each pays Honour once. Some open new legendary kago for the start of a run.")
 	for id in D.ACH:
 		var a: Dictionary = D.ACH[id]
 		var done: bool = M["ach"].has(id)
@@ -3463,7 +3472,7 @@ func collections_screen() -> void:
 		for k in D.LOCK:
 			if D.LOCK[k] == id:
 				extra = " · opens %s" % D.LEGD[k]["n"]
-		rt(ac, "%s [b]%s[/b] %s\n%s" % ["[color=#a3201c][b]済[/b][/color]" if done else "[color=#b9ab92]未[/color]", a["n"], mute("+%d Honor%s" % [a["h"], extra]), mute(a["d"])])
+		rt(ac, "%s [b]%s[/b] %s\n%s" % ["[color=#a3201c][b]済[/b][/color]" if done else "[color=#b9ab92]未[/color]", a["n"], mute("+%d Honour%s" % [a["h"], extra]), mute(a["d"])])
 	# kago scroll
 	var kc := card()
 	sect(kc, "Kago scroll", "巻", "Every blessing you have found. Unfound kago stay hidden.")
