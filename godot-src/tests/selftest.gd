@@ -40,6 +40,8 @@ func wait(s: float) -> void:
 	await m.get_tree().create_timer(s).timeout
 
 func run(main) -> void:
+	Online.url = ""   # never post test scores to the real boards
+	Online.key = ""
 	m = main
 	print("SELFTEST START")
 	DirAccess.make_dir_recursive_absolute(out)

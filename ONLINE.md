@@ -5,6 +5,10 @@ climbs of all time, and your own top 5. The first two are kept in a free Supabas
 project. Until it is connected, the game keeps each score on the device and posts it
 the next time the boards load once they are connected.
 
+## Status
+
+Connected (Dec 16, 2026): project samurai-rank in Prisinisim's Org (free plan), table and rules below already run. The URL and publishable key are in `godot-src/scripts/online.gd`.
+
 ## Setting it up (about 10 minutes, free)
 
 1. Sign up at https://supabase.com and create a new project. Pick the region nearest

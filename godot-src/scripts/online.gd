@@ -4,8 +4,8 @@ extends RefCounted
 ## repo root). Both values below are meant to be public: the publishable key only lets the
 ## game read the boards and post a day's score, as the table's rules allow.
 
-const URL := ""   # the project URL, like https://abcdefgh.supabase.co
-const KEY := ""   # the publishable key (sb_publishable_...), or the older anon key
+const URL := "https://rmvfldephkszfaxefhgi.supabase.co"   # the project URL
+const KEY := "sb_publishable_VMI6o50Bor55WeA3Kf3D9w_2AwYUcwm"   # the publishable key, safe to share
 
 static var url := URL   # the selftest points this at a stand-in server
 static var key := KEY
