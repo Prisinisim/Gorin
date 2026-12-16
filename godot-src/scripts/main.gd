@@ -56,6 +56,8 @@ func _ready() -> void:
 		ui(away)
 	else:
 		hall()
+		if G.fresh and not "--selftest" in OS.get_cmdline_user_args():
+			menu("intro")
 	if "--selftest" in OS.get_cmdline_user_args() and ResourceLoader.exists("res://tests/selftest.gd"):
 		_test = load("res://tests/selftest.gd").new()
 		_test.run(self)
@@ -505,10 +507,10 @@ func ui(msg := "") -> void:
 	S["hp"] = mini(S["hp"], st["hp"])
 	clear()
 	var top := hrow(card())
-	var tl := lbl(top, "Stage %d / %d" % [S["st"], D.NS], "H2")
+	var tl := lbl(top, G.st_txt(), "H2")
 	tl.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	tl.autowrap_mode = TextServer.AUTOWRAP_OFF
-	var ol := lbl(top, "One life", "Mute", true)
+	var ol := lbl(top, "Daily shrine" if str(S.get("daily", "")) != "" else ("Heat %d" % G.heat_of(S.get("cu")) if G.heat_of(S.get("cu")) else "One life"), "Mute", true)
 	ol.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	gold_rt = rt(top, "")
 	gold_rt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -556,12 +558,13 @@ func tab_q() -> void:
 	info.add_child(FX.Bar.new(minf(1.0, float(S["xp"]) / G.need()), UITheme.GOLD))
 	lbl(info, "XP %d / %d" % [S["xp"], G.need()], "Mute")
 	var rr := hrow(c)
-	lbl(rr, "One rest is allowed between battles.", "Mute")
-	btn(rr, "Rest (+%d%%)" % roundi(p * 100) if S["rest"] else "Rest (used)", func():
+	var no_rest := G.cu("rest") > 0
+	lbl(rr, "No Sleep curse: you can’t rest this run." if no_rest else "One rest is allowed between battles.", "Mute")
+	btn(rr, "Rest (+%d%%)" % roundi(p * 100) if S["rest"] and not no_rest else "Rest (used)" if not no_rest else "No rest", func():
 		var m: int = st["hp"]
 		S["hp"] = mini(m, S["hp"] + ceili(m * p))
 		S["rest"] = 0
-		ui("You rest and recover some health."), "", not (S["rest"] and S["hp"] < st["hp"] and not amb))
+		ui("You rest and recover some health."), "", no_rest or not (S["rest"] and S["hp"] < st["hp"] and not amb))
 	if str(S.get("ev", "")) != "" and D.EV.has(S["ev"]):
 		ev_card()
 		return
@@ -1144,7 +1147,7 @@ func tab_h() -> void:
 	ac.add_child(gr)
 	for pr in [["Health", "%d / %d" % [S["hp"], st["hp"]]], ["Attack", str(st["atk"])], ["Defense", str(st["def"])], ["Critical chance", "%d%%" % roundi(st["crit"] * 100)],
 			["Lifesteal", "%d%%" % roundi(st["leech"] * 100)], ["Armour piercing", "%d%%" % roundi(st["pierce"] * 100)], ["Evasion", "%d%%" % roundi((st["dodge"] + 0.07 * G.pk("wind")) * 100)],
-			["Healing after a win", "%d%%" % roundi(G.ab_s("mend") * 100)], ["XP bonus", "+%d%%" % roundi(((1 + 0.2 * G.pk("scholar")) * (1 + G.ab_s("wis")) - 1) * 100)], ["Gold bonus", "+%d%%" % roundi((G.gold_mult() - 1) * 100)],
+			["Healing after a win", "%d%%" % roundi(G.ab_s("mend") * 100)], ["XP bonus", "+%d%%" % roundi(((1 + 0.2 * G.pk("scholar")) * (1 + G.ab_s("wis")) - 1) * 100)], ["Gold bonus", "%+d%%" % roundi((G.gold_mult() - 1) * 100)],
 			["Power rating", str(G.pw(st["hp"], st["atk"], st["def"]))], ["Experience", "%d / %d" % [S["xp"], G.need()]]]:
 		lbl(gr, pr[0])
 		var v := Label.new()
@@ -1362,6 +1365,11 @@ func hall(msg := "", keep := false) -> void:
 	if msg != "":
 		rt(card(), msg)
 	big_go(app, _hall_goq, ("Begin a new run · best stage %d" % M["best"]) if int(M["best"]) else "Begin your first run", create_screen)
+	var hr := flow(app)
+	hr.alignment = FlowContainer.ALIGNMENT_CENTER
+	for o in [["Daily shrine", daily_screen], ["Collections", collections_screen], ["How to play", func(): menu("howto")], ["Save slot %d" % (G.slot + 1), func(): menu("saves")]]:
+		var b := btn(hr, o[0], o[1], "AltButton")
+		b.name = o[0].split(" ")[0].to_lower()
 	var c := card()
 	var ht := sect(c, "Hall of Legacy", "誉", "Best stage: %d. Honor permanently strengthens every future run." % M["best"])
 	rt(ht, "Honor [b]%d[/b]" % M["honor"])
@@ -1390,10 +1398,11 @@ func hall(msg := "", keep := false) -> void:
 	for i in a:
 		mods.append("• A%d: %s" % [i + 1, D.ASC[i]])
 	lbl(ac, "\n".join(mods) if mods.size() else "• No modifiers", "Mute")
+	curse_card(msg)
 	if keep:
 		_hold_scroll(sv)
 
-func create_screen() -> void:
+func create_screen(daily := false) -> void:
 	clear(true)
 	# The last samurai you played is remembered, so a new run or ascension starts with the same character.
 	var me: Dictionary = G.M.get("me") if G.M.get("me") is Dictionary else {}
@@ -1410,8 +1419,19 @@ func create_screen() -> void:
 	if me.is_empty():
 		lk["h"] = 0
 	lbl(app, "Your samurai" if not me.is_empty() else "Create your samurai", "H1", true)
-	if not me.is_empty():
+	if daily:
+		lbl(app, "Daily shrine · %s. Everyone meets the same rivals and kago today, with no ascension or curses. You get one climb a day." % G.today(), "Mute", true)
+	elif not me.is_empty():
 		lbl(app, "Your last samurai is ready. Change anything you like.", "Mute", true)
+	if me.is_empty() or int(G.M["best"]) == 0:
+		# a new samurai gets the offer to learn the game first
+		var tc := card()
+		var tr := hrow(tc, 10)
+		var tl := lbl(tr, "New to the climb? A short guide shows how it works.", "Mute")
+		tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var hb := btn(tr, "How to play", func(): menu("howto"), "AltButton")
+		hb.name = "howto"
 	var pv := shrine(lk, cls[0])
 	var nc := card()
 	sect(nc, "Name", "名")
@@ -1463,18 +1483,26 @@ func create_screen() -> void:
 	refresh_cu.call()
 	var go := btn(app, "Begin the climb", func():
 		var n := nm.text.strip_edges()
-		legend_screen(n if n != "" else "Nameless", g[0], cls[0], lk))
+		legend_screen(n if n != "" else "Nameless", g[0], cls[0], lk, daily))
 	go.name = "go"
 	go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
-func legend_screen(nm: String, g: String, cls: String, lk: Dictionary) -> void:
+func legend_screen(nm: String, g: String, cls: String, lk: Dictionary, daily := false) -> void:
 	# each run the gods offer three legendary kago, drawn at random and in a random order;
-	# they rise in a glowing pop-up over the creation screen, and the one chosen starts the climb
-	var offer: Array = D.LEGD.keys()
+	# they rise in a glowing pop-up over the creation screen, and the one chosen starts the climb.
+	# Some start locked behind achievements. The daily shrine offers everyone the same three.
+	var offer: Array = []
+	for k in D.LEGD:
+		if G.leg_ok(k) or daily:
+			offer.append(k)
+	if daily:
+		seed(hash(G.today() + ":start"))
 	offer.shuffle()
+	if daily:
+		randomize()
 	offer = offer.slice(0, 3)
 	kago_popup(offer, func(key: String):
-		G.new_run(nm, g, cls, lk, [key])
+		G.new_run(nm, g, cls, lk, [key], daily)
 		tab = "q"
 		ui()
 		to_top())
@@ -2450,8 +2478,8 @@ func end_fight(won: bool, me: Dictionary, f: Dictionary, st: Dictionary, msg := 
 	if msg == "":
 		msg = G.win_fight(me["hp"], f, st)
 	var fin := func():
-		if G.S["st"] > D.NS:
-			end_run(true, msg)
+		if G.S["st"] > D.NS and not G.S.get("clear", 0):
+			shogun_choice(msg)
 		else:
 			ui(msg)
 			to_top()
@@ -2463,6 +2491,26 @@ func end_fight(won: bool, me: Dictionary, f: Dictionary, st: Dictionary, msg := 
 		open_chest(t, got, fin)
 	else:
 		fin.call()
+
+## After the last warlord falls: take the victory now, or keep climbing past the map.
+## The victory counts either way; the endless climb only adds Honor and a record.
+func shogun_choice(msg: String) -> void:
+	A.music("calm")
+	clear(true)
+	hero_title(app, "将軍", "You are Shogun")
+	var c := card()
+	rt(c, msg)
+	rt(c, "The seat is yours. Above the clouds the road goes on, and the warlords you cut down rise again, stronger each time.\n\nKeep climbing for more Honor and an endless record, or take your victory now. The victory counts either way.")
+	if int(G.M["deep"]):
+		lbl(c, "Your endless record: stage %d" % G.M["deep"], "Mute")
+	big_go(app, ["天道", "Keep climbing"], "The endless climb · stage %d and beyond" % G.S["st"], func():
+		G.S["clear"] = 1
+		G.save()
+		ui("You climb on, past the edge of the map.")
+		to_top(), "endless")
+	var tb := btn(app, "Take the victory", func(): end_run(true, msg), "AltButton")
+	tb.name = "victory"
+	tb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 
 # ---------------- end of a run ----------------
 func end_run(v: bool, msg: String, foe = null) -> void:
@@ -2478,6 +2526,8 @@ func end_run(v: bool, msg: String, foe = null) -> void:
 		rt(c, "[b]+%d Honor[/b] %s" % [r["h"], mute("(total %d)" % G.M["honor"])])
 		if r["ex"] != "":
 			rt(c, r["ex"])
+		if int(r.get("heat", 0)):
+			lbl(c, "Heat %d: +%d%% Honor from curses" % [r["heat"], r["heat"] * 10], "Mute")
 		if v:
 			big_go(app, ["再戦", "Climb the mountain again"], "Begin a new run · harder ascensions wait in the Hall", create_screen, "again")
 		else:
@@ -2535,6 +2585,8 @@ func end_run(v: bool, msg: String, foe = null) -> void:
 	lg.add_theme_color_override("font_color", Color("#8b2a24"))
 	var c2 := card(txt)
 	rt(c2, mute("%d wins · reached stage %d · [b]+%d Honor[/b] (total %d)" % [r["wins"], r["st"], r["h"], G.M["honor"]]), 0, true)
+	if r["ex"] != "":
+		rt(c2, r["ex"], 0, true)
 	big_go(txt, ["七転八起", "Fall seven times, rise eight"], "Rise again · begin a new run", create_screen, "again")
 	hall_link(txt)
 	credits(txt)
@@ -2785,7 +2837,7 @@ func _phone_text(le: LineEdit, ask: String) -> void:
 const GAME_BY := "Prisinisim"
 
 ## Opens the menu over the page. page is "main" or "credits".
-func menu(page := "main") -> void:
+func menu(page := "main", arg := 0) -> void:
 	var old := get_node_or_null("menu")
 	if old:
 		old.queue_free()
@@ -2816,28 +2868,48 @@ func menu(page := "main") -> void:
 	box.add_theme_constant_override("separation", 12)
 	box.custom_minimum_size.x = w
 	ov.add_child(box)
-	if page == "credits":
-		_menu_credits(box)
-	elif page == "license":
-		_menu_license(box, w)
-	else:
-		_menu_main(box, close)
+	match page:
+		"credits": _menu_credits(box)
+		"license": _menu_license(box, w)
+		"intro": _menu_intro(box)
+		"howto": _menu_howto(box, arg)
+		"saves": _menu_saves(box, close)
+		"backup": _menu_backup(box, close, w)
+		_: _menu_main(box, close)
 	var row := hrow(box, 10)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	var alts := []
-	if page == "credits":
-		alts.append(btn(row, "Back", func(): menu("main"), "AltButton"))
-		alts.append(btn(row, "Engine licence", func(): menu("license"), "AltButton"))
-	elif page == "license":
-		alts.append(btn(row, "Back", func(): menu("credits"), "AltButton"))
-	else:
-		alts.append(btn(row, "Credits", func(): menu("credits"), "AltButton"))
+	var shut := "Close"
+	match page:
+		"credits":
+			alts.append(btn(row, "Back", func(): menu("main"), "AltButton"))
+			alts.append(btn(row, "Engine licence", func(): menu("license"), "AltButton"))
+		"license":
+			alts.append(btn(row, "Back", func(): menu("credits"), "AltButton"))
+		"intro":
+			alts.append(btn(row, "Skip", close, "AltButton"))
+			btn(row, "Show me how to play", func(): menu("howto")).name = "learn"
+			shut = ""
+		"howto":
+			alts.append(btn(row, "Back", func(): menu("howto", arg - 1), "AltButton", arg <= 0))
+			if arg < D.HOWTO.size() - 1:
+				btn(row, "Next", func(): menu("howto", arg + 1)).name = "next"
+				alts.append(btn(row, "Skip", close, "AltButton"))
+				shut = ""
+			else:
+				shut = "Done"
+		"saves", "backup":
+			alts.append(btn(row, "Back", func(): menu("main"), "AltButton"))
+		_:
+			alts.append(btn(row, "Credits", func(): menu("credits"), "AltButton"))
 	for ab in alts:
 		# light words, to read on the dark backdrop
 		ab.add_theme_color_override("font_color", Color("#f3e6c8"))
 		ab.add_theme_color_override("font_hover_color", Color("#ffffff"))
 		ab.add_theme_color_override("font_pressed_color", Color("#ffe2a0"))
-	btn(row, "Close", close)
+		ab.add_theme_color_override("font_disabled_color", Color("#f3e6c8", 0.35))
+	if shut != "":
+		btn(row, shut, close).name = "close"
 	# place it in the middle once its size has settled, shrinking it on a short screen
 	var fit := func():
 		if not is_instance_valid(ov):
@@ -2974,10 +3046,20 @@ func _menu_main(box: VBoxContainer, close: Callable) -> void:
 		_menu_switch(vc, o[1], o[2], func(): return FX.on(key), func():
 			G.M[key] = 0 if FX.on(key) else 1
 			G.save())
+	# the game: guide, saves, collections
+	var gc := card(box)
+	sect(gc, "Game", "遊", "Save slot %d. Your progress saves by itself." % (G.slot + 1))
+	var gf := flow(gc)
+	btn(gf, "How to play", func(): menu("howto"), "AltButton")
+	btn(gf, "Save slots", func(): menu("saves"), "AltButton").name = "saves"
+	btn(gf, "Backup code", func(): menu("backup"), "AltButton").name = "backup"
+	btn(gf, "Collections", func():
+		close.call()
+		collections_screen(), "AltButton", busy)
 	# the run
 	if G.S != null:
 		var rc := card(box)
-		sect(rc, "This run", "旅", "Stage %d of %d. Ending the run keeps the Honor you have banked." % [G.S["st"], D.NS])
+		sect(rc, "This run", "旅", "%s. Ending the run keeps the Honor you have banked." % G.st_txt())
 		var eb := btn(rc, "End this run", func(): pass, "AltButton", busy)
 		eb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		if busy:
@@ -3015,3 +3097,292 @@ func _menu_license(box: VBoxContainer, w: float) -> void:
 	var lic := "This game uses Godot Engine, available under the following license:\n\nCopyright (c) 2014-present Godot Engine contributors. Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n\nPortions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved."
 	var lr := rt(lc, "[font_size=13][color=#6b5f50]%s[/color][/font_size]" % lic)
 	lr.custom_minimum_size.x = w - 40
+
+
+# ---------------- intro and how to play ----------------
+func _menu_title(box: VBoxContainer, kanji: String, title: String) -> void:
+	var kj := lbl(box, kanji, "Kanji", true)
+	kj.add_theme_font_size_override("font_size", 56)
+	kj.add_theme_color_override("font_color", Color("#ffe2a0"))
+	var tl := lbl(box, title, "H1", true)
+	tl.add_theme_color_override("font_color", Color("#fff1d6"))
+
+func _menu_intro(box: VBoxContainer) -> void:
+	_menu_title(box, "侍", "Samurai Rank")
+	var c := card(box)
+	rt(c, D.INTRO)
+
+func _menu_howto(box: VBoxContainer, i: int) -> void:
+	i = clampi(i, 0, D.HOWTO.size() - 1)
+	var pg: Array = D.HOWTO[i]
+	_menu_title(box, pg[0], pg[1])
+	var c := card(box)
+	rt(c, pg[2])
+	var dots := lbl(box, " ".join(range(D.HOWTO.size()).map(func(j): return "●" if j == i else "○")), "", true)
+	dots.add_theme_color_override("font_color", Color("#ffe2a0"))
+
+# ---------------- save slots and backup codes ----------------
+## After changing slot or loading a backup: show that save's run or its Hall.
+func _after_switch(msg := "") -> void:
+	spd = int(G.M.get("spd", 1))
+	tab = "q"
+	if G.S != null:
+		G.S["ts"] = Time.get_unix_time_from_system()
+		ui(msg)
+	else:
+		hall(msg)
+	to_top()
+	if G.fresh:
+		menu("intro")
+
+func _menu_saves(box: VBoxContainer, close: Callable) -> void:
+	_menu_title(box, "記録", "Save slots")
+	lbl(box, "Up to three samurai, each with their own Honor, runs and collections.", "Mute", true).add_theme_color_override("font_color", Color("#e8d9b8"))
+	if busy:
+		lbl(box, "Finish this duel before changing slot.", "Mute", true).add_theme_color_override("font_color", Color("#ffe2a0"))
+	for i in G.SLOTS_N:
+		var si := i
+		var info := G.slot_info(i)
+		var c := card(box)
+		var r := hrow(c, 10)
+		var tv := VBoxContainer.new()
+		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tv.add_theme_constant_override("separation", 0)
+		r.add_child(tv)
+		lbl(tv, "Slot %d%s" % [i + 1, " · playing now" if i == G.slot else ""], "H2")
+		if info.is_empty():
+			lbl(tv, "Empty", "Mute")
+		else:
+			var bits := ["%s" % info["name"], "best stage %d" % info["best"], "%d Honor" % info["honor"]]
+			if info["deep"]:
+				bits.append("endless %d" % info["deep"])
+			lbl(tv, " · ".join(bits), "Mute").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			lbl(tv, ("Run in progress: stage %d" % info["st"]) if info["st"] else "No run in progress", "Mute")
+		var bx := VBoxContainer.new()
+		bx.add_theme_constant_override("separation", 6)
+		r.add_child(bx)
+		if i != G.slot:
+			btn(bx, "Play" if not info.is_empty() else "Start", func():
+				close.call()
+				G.switch_slot(si)
+				_after_switch("Save slot %d." % (si + 1)), "", busy).name = "slot%d" % (i + 1)
+		if not info.is_empty():
+			var db := btn(bx, "Delete", func(): pass, "AltButton", busy)
+			db.name = "del%d" % (i + 1)
+			db.pressed.connect(func():
+				if db.has_meta("c"):
+					G.delete_slot(si)
+					if si == G.slot:
+						close.call()
+						_after_switch()
+					else:
+						menu("saves")
+				else:
+					db.set_meta("c", 1)
+					db.text = "Tap again to delete")
+
+func _menu_backup(box: VBoxContainer, close: Callable, w: float) -> void:
+	_menu_title(box, "控", "Backup code")
+	var c := card(box)
+	rt(c, "Your backup code holds everything in save slot %d. Keep it somewhere safe, like a note or an email to yourself. Paste it into Samurai Rank on another phone or browser to carry on there." % (G.slot + 1))
+	var code := G.export_code()
+	var out := LineEdit.new()
+	out.text = code
+	out.editable = false
+	out.custom_minimum_size.x = w - 60
+	c.add_child(out)
+	var cr := hrow(c, 8)
+	var note := lbl(c, "", "Mute")
+	btn(cr, "Copy code", func():
+		DisplayServer.clipboard_set(code)
+		if OS.has_feature("web"):
+			JavaScriptBridge.eval("try{navigator.clipboard.writeText(%s)}catch(e){}" % JSON.stringify(code), true)
+		note.text = "Copied. If pasting doesn't work, use Show code and copy it from there."
+		A.play("click")).name = "copy"
+	if OS.has_feature("web"):
+		btn(cr, "Show code", func():
+			JavaScriptBridge.eval("window.prompt('Your Samurai Rank backup code. Select it all and copy it.', %s)" % JSON.stringify(code), true), "AltButton")
+	var lc := card(box)
+	sect(lc, "Load a backup", "読", "This replaces save slot %d with the save in the code." % (G.slot + 1))
+	var inp := LineEdit.new()
+	inp.max_length = 200000
+	inp.placeholder_text = "Paste a backup code here"
+	inp.custom_minimum_size.x = w - 60
+	inp.name = "code_in"
+	lc.add_child(inp)
+	_phone_text(inp, "Paste your Samurai Rank backup code")
+	var err := lbl(lc, "", "Mute")
+	err.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var lb := btn(lc, "Load into this slot", func(): pass, "", busy)
+	lb.name = "load"
+	lb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	lb.pressed.connect(func():
+		if inp.text.strip_edges() == "":
+			err.text = "Paste a backup code first."
+			return
+		if not lb.has_meta("c"):
+			lb.set_meta("c", 1)
+			lb.text = "Tap again to replace slot %d" % (G.slot + 1)
+			return
+		var e := G.import_code(inp.text)
+		if e != "":
+			err.text = e
+			lb.remove_meta("c")
+			lb.text = "Load into this slot"
+			return
+		close.call()
+		_after_switch("Backup loaded into save slot %d." % (G.slot + 1)))
+
+# ---------------- curses (in the Hall) ----------------
+func curse_card(msg: String) -> void:
+	var M := G.M
+	var cc := card()
+	if not G.curses_open():
+		sect(cc, "Curses", "呪", "Clear the climb once to open curses. Each curse makes the climb harder and raises the Honor you earn.")
+		return
+	var h := G.heat_of(M["cu"])
+	sect(cc, "Curses", "呪", "Choose curses for your next run. Each rank is one heat, and every heat adds 10%% Honor. Highest heat cleared: %d." % M["heatMax"])
+	rt(cc, "Heat [b]%d[/b] · +%d%% Honor" % [h, h * 10])
+	for k in D.CU:
+		var cd: Dictionary = D.CU[k]
+		var key: String = k
+		var r := int(M["cu"].get(k, 0))
+		var mx: int = cd["m"]
+		line(cc)
+		var rw := hrow(cc, 6)
+		var d: String = cd["d"] % (cd["per"] * maxi(1, r)) if cd["per"] else cd["d"]
+		var tx := rt(rw, "[b]%s[/b] %s\n%s" % [cd["n"], mute("%d/%d" % [r, mx]), mute(d)])
+		tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var setr := func(v: int):
+			if v <= 0:
+				M["cu"].erase(key)
+			else:
+				M["cu"][key] = v
+			G.save()
+			A.play("click")
+			hall(msg, true)
+		var mb := btn(rw, "−", func(): setr.call(r - 1), "AltButton", r <= 0)
+		mb.custom_minimum_size.x = 48
+		var pb := btn(rw, "+", func(): setr.call(r + 1), "AltOn" if r > 0 else "AltButton", r >= mx)
+		pb.custom_minimum_size.x = 48
+		pb.name = "cu_" + key
+
+# ---------------- daily shrine ----------------
+func daily_screen() -> void:
+	A.music("calm")
+	clear(true)
+	hero_title(app, "神社", "Daily shrine")
+	lbl(app, "One climb a day, the same for everyone: the same rivals, road events and kago at every stage. No ascension and no curses. Your score is the stages you clear times 100, plus your level.", "Mute", true)
+	var c := card()
+	var dk := G.today()
+	sect(c, "Today", "今日", "%s (the shrine turns over at midnight UTC)" % dk)
+	if G.daily_done():
+		var e: Dictionary = G.M["daily"][dk]
+		rt(c, "You climbed today's shrine: [b]%d points[/b] · %d stages · level %d. Come back tomorrow for a new climb." % [e["score"], e["st"], e["lvl"]])
+	elif G.S != null:
+		lbl(c, "Finish or end the run you're on to visit the shrine.", "Mute")
+		btn(c, "Back to your run", func(): ui(), "AltButton").size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	else:
+		big_go(app, ["神社", "Climb today's shrine"], "One climb · everyone gets the same", func(): create_screen(true), "daily")
+	var hc := card()
+	sect(hc, "Your shrine scores", "記", "Kept in this save slot.")
+	var ks: Array = G.M["daily"].keys()
+	ks.sort()
+	ks.reverse()
+	if ks.is_empty():
+		lbl(hc, "No shrine climbs yet.", "Mute")
+	var best := 0
+	for k in ks:
+		best = maxi(best, int(G.M["daily"][k]["score"]))
+	for k in ks.slice(0, 10):
+		var e: Dictionary = G.M["daily"][k]
+		rt(hc, "%s  [b]%d[/b] %s" % [k, e["score"], mute("· %d stages · level %d%s" % [e["st"], e["lvl"], " · best" if int(e["score"]) == best else ""])])
+	hall_link(app)
+
+# ---------------- collections ----------------
+func collections_screen() -> void:
+	A.music("calm")
+	clear(true)
+	var M := G.M
+	G.sync_col()
+	var cp: Dictionary = M["col"]["pk"]
+	hero_title(app, "蔵", "Collections")
+	var total := D.PK.size() + D.LEGD.size()
+	var found := 0
+	for k in cp:
+		if D.PK.has(k) or D.LEGD.has(k):
+			found += 1
+	lbl(app, "Kago %d / %d · Achievements %d / %d" % [found, total, M["ach"].size(), D.ACH.size()], "Mute", true)
+	var back := func():
+		if G.S != null:
+			ui()
+		else:
+			hall()
+		to_top()
+	var bb := btn(app, "Back", back, "AltButton")
+	bb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	# records
+	var rc := card()
+	sect(rc, "Records", "録")
+	var gr := GridContainer.new()
+	gr.columns = 2
+	gr.add_theme_constant_override("h_separation", 16)
+	rc.add_child(gr)
+	for pr in [["Best stage", str(M["best"])], ["Endless record", str(M["deep"]) if int(M["deep"]) else "None yet"], ["Highest ascension", str(M["ascMax"])], ["Highest heat cleared", str(M["heatMax"])],
+			["Runs", str(G.tot("runs"))], ["Duels won", str(G.tot("duels"))], ["Warlords defeated", str(G.tot("bosses"))], ["Ambushes won", str(G.tot("amb"))]]:
+		lbl(gr, pr[0])
+		var v := Label.new()
+		v.text = pr[1]
+		v.add_theme_font_override("font", UITheme.bold)
+		gr.add_child(v)
+	# achievements
+	var ac := card()
+	sect(ac, "Achievements", "功", "Each pays Honor once. Some open new legendary kago for the start of a run.")
+	for id in D.ACH:
+		var a: Dictionary = D.ACH[id]
+		var done: bool = M["ach"].has(id)
+		var extra := ""
+		for k in D.LOCK:
+			if D.LOCK[k] == id:
+				extra = " · opens %s" % D.LEGD[k]["n"]
+		rt(ac, "%s [b]%s[/b] %s\n%s" % ["[color=#2f7d32]✓[/color]" if done else "[color=#9a8b74]○[/color]", a["n"], mute("+%d Honor%s" % [a["h"], extra]), mute(a["d"])])
+	# kago scroll
+	var kc := card()
+	sect(kc, "Kago scroll", "巻", "Every blessing you have found. Unfound kago stay hidden.")
+	for g in D.GOD:
+		var names := []
+		for k in D.PK:
+			if D.PK[k]["g"] == g:
+				names.append(D.PK[k]["n"] if cp.has(k) else "???")
+		rt(kc, "[color=%s][b]%s %s[/b][/color] %s\n%s" % [D.GOD[g]["c"], GOD_KJ.get(g, ""), D.GOD[g]["n"], mute("· " + D.GOD[g]["t"]), " · ".join(names)])
+	line(kc)
+	lbl(kc, "Legendary kago", "H2")
+	for k in D.LEGD:
+		var t: String
+		if cp.has(k):
+			t = "[b]%s[/b]" % D.LEGD[k]["n"]
+		elif not G.leg_ok(k):
+			t = mute("Locked · %s" % D.ACH[D.LOCK[k]]["d"])
+		else:
+			t = mute("??? · needs %s and %s" % [D.PK[D.LEGD[k]["req"][0]]["n"] if cp.has(D.LEGD[k]["req"][0]) else "???", D.PK[D.LEGD[k]["req"][1]]["n"] if cp.has(D.LEGD[k]["req"][1]) else "???"])
+		rt(kc, t)
+	# armoury
+	var gc := card()
+	sect(gc, "Armoury", "武", "The rarest item you have found for each slot.")
+	for s in D.SLOTS:
+		var r := int(M["col"]["gear"].get(s, -1))
+		rt(gc, "[b]%s[/b] %s" % [D.SN[s], mute(D.RN[r] if r >= 0 else "Nothing yet")])
+	# bestiary
+	var fc := card()
+	sect(fc, "Rivals defeated", "敵")
+	var fo: Dictionary = M["col"]["foe"]
+	var rv := []
+	for k in D.FTR:
+		rv.append(D.FTR[k]["n"] if fo.has(k) else "???")
+	rt(fc, " · ".join(rv))
+	var bo := []
+	for i in D.BOSS.size():
+		bo.append(D.BOSS[i] if fo.has("b%d" % i) else "???")
+	rt(fc, mute("Warlords: ") + " · ".join(bo))
+	var bb2 := btn(app, "Back", back, "AltButton")
+	bb2.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

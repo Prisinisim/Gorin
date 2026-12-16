@@ -298,3 +298,55 @@ var FHUE := [0, 0, 35, 150, 200, 280, 320]
 ## The big start button: a kanji and a call to battle.
 var GOQ := [["抜刀", "Draw your blade"], ["出陣", "March to battle"], ["武士道", "Heed the call of Bushidō"], ["剣の道", "Walk the Way of the Sword"]]
 const CREDITS := "Credits · Samurai character art: “Samurai Character” by [url=https://bytebox.itch.io/samurai-character]ByteBox[/url]. Rival and yokai art: “Free Samurai Pixel Art Sprite Sheets” and “Free Yokai Pixel Art Character Sprites” by [url=https://craftpix.net/]CraftPix.net[/url]."
+
+# ---------- curses, achievements, intro (the endgame) ----------
+## Curses: chosen in the Hall once the climb has been cleared. Each rank is one heat,
+## and every heat adds 10% Honor at the end of the run. m is the most ranks.
+var CU := {
+	"hp": {"n": "Thick Hides", "k": "厚", "d": "Rivals have %d%% more health", "per": 15, "m": 3},
+	"atk": {"n": "Sharp Steel", "k": "鋭", "d": "Rivals have %d%% more attack", "per": 10, "m": 3},
+	"boss": {"n": "Warlord’s Pride", "k": "傲", "d": "Warlords have %d%% more health", "per": 25, "m": 2},
+	"gold": {"n": "Empty Purse", "k": "貧", "d": "You earn %d%% less gold", "per": 15, "m": 2},
+	"amb": {"n": "Restless Road", "k": "伏", "d": "Ambushes come twice as often", "per": 0, "m": 1},
+	"rest": {"n": "No Sleep", "k": "眠", "d": "You can’t rest between duels", "per": 0, "m": 1},
+	"forge": {"n": "Greedy Smith", "k": "鍛", "d": "Forging and reforging cost 50% more", "per": 0, "m": 1},
+	"kago": {"n": "Quiet Gods", "k": "黙", "d": "The gods offer two kago instead of three", "per": 0, "m": 1},
+	"crit": {"n": "Dull Eye", "k": "鈍", "d": "Your critical chance is halved", "per": 0, "m": 1},
+}
+
+## Legendary kago that start locked; each opens with the achievement named here.
+var LOCK := {"moontide": "boss1", "pyre": "boss3", "mountain": "clear", "plague": "kago20", "cyclone": "asc3"}
+
+## Achievements: name, what to do, and the Honor it pays once.
+var ACH := {
+	"duel1": {"n": "First Blood", "d": "Win your first duel.", "h": 5},
+	"boss1": {"n": "The Pass Is Open", "d": "Defeat the first warlord.", "h": 10},
+	"amb10": {"n": "Eyes in the Bamboo", "d": "Win 10 ambushes.", "h": 15},
+	"boss3": {"n": "Iron and Shadow", "d": "Reach stage 22.", "h": 15},
+	"clear": {"n": "Shogun", "d": "Clear all 35 stages.", "h": 25},
+	"kago20": {"n": "Many Blessings", "d": "Find 20 different kago.", "h": 20},
+	"gods": {"n": "Favour of Every God", "d": "Find a kago from each of the eleven gods.", "h": 25},
+	"scroll": {"n": "The Full Scroll", "d": "Find every kago, legendaries included.", "h": 60},
+	"myth": {"n": "Mythic Steel", "d": "Find a Mythic item.", "h": 15},
+	"armoury": {"n": "Full Armoury", "d": "Find a Legendary or better item for every slot.", "h": 25},
+	"foes": {"n": "Know Your Enemy", "d": "Defeat every kind of rival and all five warlords.", "h": 30},
+	"asc3": {"n": "Rising Heat", "d": "Reach Ascension 3.", "h": 25},
+	"asc7": {"n": "Seventh Heaven", "d": "Unlock Ascension 7.", "h": 50},
+	"heat5": {"n": "Burning Road", "d": "Clear the climb with 5 heat of curses.", "h": 40},
+	"heat15": {"n": "Inferno", "d": "Clear the climb with every curse at full rank.", "h": 100},
+	"deep50": {"n": "Beyond the Map", "d": "Reach stage 50 on the endless climb.", "h": 30},
+	"deep70": {"n": "Cloud Walker", "d": "Reach stage 70 on the endless climb.", "h": 60},
+	"daily1": {"n": "Shrine Visitor", "d": "Finish a daily shrine climb.", "h": 10},
+	"daily7": {"n": "Seven Dawns", "d": "Finish 7 daily shrine climbs.", "h": 30},
+}
+
+var INTRO := "The old shogun is dead, and five warlords hold the mountain road to his empty seat.\n\nYou are a samurai at the foot of the mountain, with a bamboo sword and one life. Climb thirty-five stages, earn the blessings of the gods, and take the seat for yourself.\n\nIf you fall, your Honor remains, and the next climb starts a little stronger."
+
+## How to play, one page at a time: kanji, title, text.
+var HOWTO := [
+	["道", "The climb", "Each stage, choose one of three rivals: Easy, Fair or Hard. Harder rivals pay more gold and XP. A warlord blocks the road every seventh stage, and some stages hide an ambush you can’t turn down."],
+	["闘", "Duels", "Duels play out on their own. Health, attack, defense and critical chance decide them. Read each rival’s weaknesses and strengths before you choose. Lose a duel and the run ends, so rest when you’re hurt."],
+	["加護", "Kago", "Each level, the gods offer kago, blessings that change how you fight. Two kago from the right pair of gods can open a legendary kago, so build around one or two gods."],
+	["刀", "Gear and gold", "Buy chests in the Shop and wear the best weapon, armour, helmet and charm in Gear, then forge them stronger. Train in the Dojo for gold, and hire retainers to fight beside you."],
+	["誉", "Honor", "When a run ends you earn Honor. Spend it in the Hall of Legacy on lasting upgrades. Clear the climb to open ascensions, curses, the endless climb and more Honor. The daily shrine gives everyone the same climb each day."],
+]

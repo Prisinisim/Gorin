@@ -48,6 +48,7 @@ func run(main) -> void:
 	await wait(0.3)
 	G.S = null
 	G.M = {"honor": 40, "best": 0, "leg": {}, "asc": 0, "ascMax": 1, "maxLvl": 1, "spd": 3}
+	G._after_load()
 	print("before hall")
 	m.hall()
 	print("after hall")
@@ -447,5 +448,123 @@ func run(main) -> void:
 				G.S["gold"] = 1e6
 				G.ev_pick(o)
 	print("SIM ambush ", amb, " events ", evs, " boss ", boss, " gold ", G.S["gold"] if G.S else -1)
+	await endgame()
 	print("SELFTEST DONE errors: ", errs)
 	m.get_tree().quit()
+
+## Curses, the endless climb, collections, the daily shrine, save slots and backup codes.
+func endgame() -> void:
+	# curses: one rank of every curse changes the numbers they should
+	G.M["cu"] = {}
+	G.new_run("Cur", "Man", "bushi", {"a": D.ARM[0], "c": D.ACC[0], "s": D.SKIN[0], "h": 0, "x": 0, "m": 0}, ["garrison"])
+	seed(7)
+	var f0 = G.mk(10, false, 1.0)
+	var c0 = G.stats()["crit"]
+	var g0 = G.gold_mult()
+	G.M["cu"] = {"hp": 3, "atk": 2, "gold": 2, "amb": 1, "rest": 1, "forge": 1, "kago": 1, "crit": 1, "boss": 1}
+	G.new_run("Cur", "Man", "bushi", {"a": D.ARM[0], "c": D.ACC[0], "s": D.SKIN[0], "h": 0, "x": 0, "m": 0}, ["garrison"])
+	seed(7)
+	var f1 = G.mk(10, false, 1.0)
+	print("CURSE hp ", f0["hp"], " -> ", f1["hp"], " atk ", f0["atk"], " -> ", f1["atk"], " crit ", c0, " -> ", G.stats()["crit"], " gold ", g0, " -> ", G.gold_mult(), " offers ", G.offers().size(), " heat ", G.heat_of(G.S["cu"]))
+	if G.offers().size() != 2 or f1["hp"] <= f0["hp"]:
+		errs.append("curses")
+	m.ui()
+	await wait(0.3)
+	await shot("curse_run")
+	G.M["cu"] = {"hp": 1, "gold": 1}
+	G.S = null
+	m.hall()
+	await wait(0.3)
+	m.scroll.scroll_vertical = 99999
+	await wait(0.3)
+	await shot("hall_curses")
+	# the endless climb: past stage 35, warlords come round again
+	G.new_run("End", "Woman", "ronin", {"a": D.ARM[0], "c": D.ACC[0], "s": D.SKIN[0], "h": 0, "x": 1, "m": 0}, ["garrison"])
+	G.S["st"] = 36
+	m.shogun_choice("[b]Victory.[/b] The last warlord falls.")
+	await wait(0.4)
+	await shot("shogun_choice")
+	var eb = m.app.find_child("endless", true, false)
+	if eb:
+		eb.pressed.emit()
+	else:
+		errs.append("no endless button")
+	await wait(0.4)
+	G.S["st"] = 42
+	G.S["riv"] = null
+	var bz = G.new_riv()
+	print("ENDLESS boss ", bz[0]["n"], " / ", bz[0].get("ti", ""), " hp ", bz[0]["hp"])
+	m.ui()
+	await wait(0.3)
+	await shot("endless_run")
+	G.S["st"] = 51
+	var dp0 = G.M["deep"]
+	var r = G.end_run(false)
+	print("ENDLESS end deep ", dp0, " -> ", G.M["deep"], " ex ", r["ex"])
+	if G.M["deep"] != 50:
+		errs.append("deep")
+	# daily shrine: the same rivals for the same date and stage
+	G.new_run("Day", "Woman", "ronin", {"a": D.ARM[0], "c": D.ACC[0], "s": D.SKIN[0], "h": 0, "x": 1, "m": 0}, ["garrison"], true)
+	G.S["st"] = 5
+	var d1 = G.new_riv()
+	var d2 = G.new_riv()
+	var same = d1.size() == d2.size() and d1[0]["n"] == d2[0]["n"] and d1[0]["hp"] == d2[0]["hp"]
+	print("DAILY same rivals ", same, " asc ", G.S["asc"], " cu ", G.S["cu"])
+	if not same:
+		errs.append("daily seed")
+	G.M["daily"].erase(G.today())
+	G.S["st"] = 9
+	G.end_run(false)
+	print("DAILY saved ", G.M["daily"].get(G.today()))
+	m.daily_screen()
+	await wait(0.3)
+	await shot("daily")
+	# collections and achievements
+	print("ACH ", G.M["ach"].keys())
+	m.collections_screen()
+	await wait(0.3)
+	await shot("collections")
+	m.scroll.scroll_vertical = 1600
+	await wait(0.3)
+	await shot("collections_kago")
+	# menus
+	for pg in ["intro", "howto", "saves", "backup"]:
+		m.menu(pg)
+		await wait(0.6)
+		await shot("menu_" + pg)
+	m.menu("howto", 4)
+	await wait(0.6)
+	await shot("menu_howto_last")
+	var mn = m.get_node_or_null("menu")
+	if mn:
+		mn.queue_free()
+		mn.name = "menu_gone"
+	# backup code round trip
+	G.new_run("Bak", "Woman", "ronin", {"a": D.ARM[0], "c": D.ACC[0], "s": D.SKIN[0], "h": 0, "x": 1, "m": 0}, ["garrison"])
+	G.S["gold"] = 1234.5
+	var code = G.export_code()
+	var hon = G.M["honor"]
+	G.S["gold"] = 1.0
+	G.M["honor"] = 0
+	var e = G.import_code(code)
+	print("BACKUP len ", code.length(), " err '", e, "' gold ", G.S["gold"], " honor ", G.M["honor"], " / ", hon)
+	if e != "" or G.S["gold"] != 1234.5 or G.M["honor"] != hon:
+		errs.append("backup")
+	print("BACKUP bad ", G.import_code("SR1-abc"), " | ", G.import_code("hello"))
+	# save slots: switch to an empty slot and back
+	var s0 = G.slot
+	var nm0 = G.S["name"]
+	var other = (s0 + 1) % 3
+	G.delete_slot(other)
+	G.switch_slot(other)
+	print("SLOT switched to ", G.slot, " fresh ", G.fresh, " S ", G.S)
+	if not G.fresh or G.S != null:
+		errs.append("slot empty")
+	m.hall()
+	await wait(0.3)
+	await shot("hall_slot2")
+	G.switch_slot(s0)
+	print("SLOT back ", G.slot, " name ", G.S["name"] if G.S else null, " info ", G.slot_info(other))
+	if G.S == null or G.S["name"] != nm0:
+		errs.append("slot back")
+	G.delete_slot(other)

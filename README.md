@@ -19,6 +19,11 @@ A single-player samurai idle RPG that runs in the browser. Create a samurai, cli
 - **Scouts and bribes.** Pay scouts to find three different rivals. When ambushed, bribe one of the ambushers so their leader starts with 30% less health, or pay them all to let you pass.
 - **Retainers.** Hire up to two followers per run and train them with gold: a body double, warrior monk, squire, spearman, servant or shinobi, each helping in a different way.
 - **Honor and ascension.** Every run earns Honor to spend on permanent upgrades in the Hall of Legacy, and temple offerings turn gold into Honor mid-run. Beating the game unlocks ascension levels, each adding a new handicap, up to seven.
+- **Curses.** After your first clear, add curses in the Hall, Hades style: tougher rivals, less gold, no rest, quieter gods. Every point of heat adds 10% Honor.
+- **The endless climb.** Beat the last warlord and keep climbing past stage 35 for more Honor and an endless record.
+- **Daily shrine.** One climb a day with the same rivals and kago for everyone, scored by stages cleared and level.
+- **Collections.** A kago scroll, an armoury, the rivals you have beaten and 19 achievements, five of which open new legendary kago.
+- **Three save slots.** Keep up to three samurai, and move a save to another device with a backup code.
 
 ## Classes
 

@@ -3,7 +3,7 @@ extends Node
 
 const SAVE_PATH := "user://samurai-rank.json"
 
-var M: Dictionary = {"honor": 0, "best": 0, "asc": 0, "ascMax": 0, "maxLvl": 1, "spd": 1, "leg": {}, "lk": null}
+var M: Dictionary = {"honor": 0, "best": 0, "asc": 0, "ascMax": 0, "maxLvl": 1, "spd": 1, "leg": {}, "lk": null, "col": {}, "ach": {}, "cu": {}, "daily": {}, "deep": 0, "heatMax": 0}
 var S = null
 
 # ---------- small helpers ----------
@@ -49,10 +49,38 @@ func look() -> Dictionary:
 	return {"a": pick(D.ARM), "c": pick(D.ACC), "s": pick(D.SKIN), "h": rnd(0, 3), "x": rnd(0, 1), "m": rnd(0, 1), "fh": pick([0, 0, 0, 1, 2, 3, 4, 5, 6])}
 
 # ---------- save ----------
+## Three save slots. Slot 0 keeps the old file name, so saves from before slots carry over.
+## Settings (sound, visuals, fight speed) live in a small shared file, so they stay the same
+## whichever slot is played.
+const SLOTS_N := 3
+const META_PATH := "user://samurai-rank-meta.json"
+const SETTINGS := ["mus", "sfx", "mvol", "svol", "vfl", "vsh", "vsp", "spd"]
+const M0 := {"honor": 0, "best": 0, "asc": 0, "ascMax": 0, "maxLvl": 1, "spd": 1, "leg": {}, "lk": null}
+var slot := 0
+var fresh := true   # this slot has never been played
+
+func slot_path(i: int) -> String:
+	return SAVE_PATH if i == 0 else "user://samurai-rank-%d.json" % i
+
+func _settings() -> Dictionary:
+	var o := {}
+	for k in SETTINGS:
+		if M.has(k):
+			o[k] = M[k]
+	return o
+
+func _write_meta() -> void:
+	var f := FileAccess.open(META_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"slot": slot, "set": _settings()}))
+
 func save() -> void:
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	sync_col()
+	var f := FileAccess.open(slot_path(slot), FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"M": M, "S": S}))
+	fresh = false
+	_write_meta()
 
 func _intify(v):
 	if v is float and v == floorf(v) and absf(v) < 1e15:
@@ -69,21 +97,254 @@ func _intify(v):
 		return o
 	return v
 
-func load_game() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
-		return
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+func _read(path: String):
+	if not FileAccess.file_exists(path):
+		return null
+	var f := FileAccess.open(path, FileAccess.READ)
 	if not f:
-		return
+		return null
 	var g = JSON.parse_string(f.get_as_text())
-	if g is Dictionary:
-		if g.get("M") is Dictionary:
-			var m = _intify(g["M"])
-			for k in m:
-				M[k] = m[k]
-		S = _intify(g["S"]) if g.get("S") is Dictionary else null
-		if S != null:
-			S["gold"] = float(S["gold"])
+	return g if g is Dictionary else null
+
+## Puts a save's M and S in place, keeping the shared settings.
+func _apply(g: Dictionary) -> void:
+	var keep := _settings()
+	M = M0.duplicate(true)
+	S = null
+	if g.get("M") is Dictionary:
+		var m = _intify(g["M"])
+		for k in m:
+			M[k] = m[k]
+	S = _intify(g["S"]) if g.get("S") is Dictionary else null
+	if S != null:
+		S["gold"] = float(S["gold"])
+	for k in keep:
+		M[k] = keep[k]
+
+func load_game() -> void:
+	var meta = _read(META_PATH)
+	if meta != null:
+		slot = clampi(int(meta.get("slot", 0)), 0, SLOTS_N - 1)
+		if meta.get("set") is Dictionary:
+			for k in meta["set"]:
+				M[k] = _intify(meta["set"][k])
+	var g = _read(slot_path(slot))
+	fresh = g == null
+	if g != null:
+		_apply(g)
+	_after_load()
+
+## A short look at a slot for the save screen.
+func slot_info(i: int) -> Dictionary:
+	var g = {"M": M, "S": S} if i == slot else _read(slot_path(i))
+	if g == null or (i == slot and fresh):
+		return {}
+	var m: Dictionary = g.get("M") if g.get("M") is Dictionary else {}
+	var s = g.get("S")
+	var me = m.get("me")
+	var nm := str(me.get("name", "")) if me is Dictionary else ""
+	if s is Dictionary:
+		nm = str(s.get("name", nm))
+	return {"name": nm if nm != "" else "Nameless", "best": int(m.get("best", 0)), "honor": int(m.get("honor", 0)),
+		"st": int(s.get("st", 0)) if s is Dictionary else 0, "deep": int(m.get("deep", 0))}
+
+## Saves this slot and opens another (empty if it has never been played).
+func switch_slot(i: int) -> void:
+	if not fresh or S != null:
+		save()
+	slot = clampi(i, 0, SLOTS_N - 1)
+	var g = _read(slot_path(slot))
+	fresh = g == null
+	_apply(g if g != null else {})
+	_after_load()
+	_write_meta()
+
+func delete_slot(i: int) -> void:
+	if FileAccess.file_exists(slot_path(i)):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(slot_path(i)) if not OS.has_feature("web") else slot_path(i))
+	if i == slot:
+		_apply({})
+		fresh = true
+		_after_load()
+
+## A backup code: this slot's whole save, packed small enough to copy and paste.
+func export_code() -> String:
+	var raw := JSON.stringify({"v": 1, "M": M, "S": S}).to_utf8_buffer()
+	var z := raw.compress(FileAccess.COMPRESSION_GZIP)
+	return "SR1-" + Marshalls.raw_to_base64(z) + "-" + str(raw.size())
+
+## Loads a backup code into this slot. Returns "" when it worked, or why it didn't.
+func import_code(code: String) -> String:
+	var c := code.strip_edges().replace(" ", "").replace("\n", "")
+	if not c.begins_with("SR1-"):
+		return "That doesn't look like a Samurai Rank backup code."
+	var parts := c.substr(4).rsplit("-", true, 1)
+	if parts.size() != 2 or not parts[1].is_valid_int():
+		return "The code is cut short. Copy the whole code and try again."
+	var z := Marshalls.base64_to_raw(parts[0])
+	if z.is_empty():
+		return "The code is cut short. Copy the whole code and try again."
+	var raw := z.decompress(int(parts[1]), FileAccess.COMPRESSION_GZIP)
+	var g = JSON.parse_string(raw.get_string_from_utf8())
+	if not (g is Dictionary) or not (g.get("M") is Dictionary):
+		return "The code couldn't be read. Copy the whole code and try again."
+	_apply(g)
+	_after_load()
+	save()
+	return ""
+
+## Fills in anything an older save is missing.
+func _after_load() -> void:
+	for k in ["col", "ach", "cu", "daily", "tot"]:
+		if not (M.get(k) is Dictionary):
+			M[k] = {}
+	for k in ["pk", "gear", "foe"]:
+		if not (M["col"].get(k) is Dictionary):
+			M["col"][k] = {}
+	if not M.has("deep"):
+		M["deep"] = 0
+	if not M.has("heatMax"):
+		M["heatMax"] = 0
+	check_ach()
+
+# ---------- collections, achievements, curses, daily shrine ----------
+## Notes every kago and the best item rarity per slot this run has found.
+func sync_col() -> void:
+	if S == null or not (M.get("col") is Dictionary):
+		return
+	var cp: Dictionary = M["col"]["pk"]
+	for k in S["pk"]:
+		cp[k] = 1
+	var cg: Dictionary = M["col"]["gear"]
+	var items: Array = S["inv"].duplicate()
+	for s in D.SLOTS:
+		if S.get(s) is Dictionary:
+			items.append(S[s])
+	for it in items:
+		var s: String = it["s"]
+		cg[s] = maxi(int(cg.get(s, -1)), int(it["r"]))
+
+func tot(k: String) -> int:
+	return int(M["tot"].get(k, 0))
+
+func add_tot(k: String, n := 1) -> void:
+	M["tot"][k] = tot(k) + n
+
+func _ach_met(id: String) -> bool:
+	var cp: Dictionary = M["col"]["pk"]
+	var cg: Dictionary = M["col"]["gear"]
+	match id:
+		"duel1": return tot("duels") >= 1 or int(M["best"]) >= 2
+		"boss1": return tot("bosses") >= 1 or int(M["best"]) >= 8
+		"amb10": return tot("amb") >= 10
+		"boss3": return int(M["best"]) >= 22
+		"clear": return int(M["ascMax"]) >= 1 or tot("clears") >= 1
+		"kago20": return cp.size() >= 20
+		"gods":
+			for g in D.GOD:
+				var found := false
+				for k in cp:
+					if D.PK.has(k) and D.PK[k]["g"] == g:
+						found = true
+				if not found:
+					return false
+			return true
+		"scroll":
+			for k in D.PK:
+				if not cp.has(k):
+					return false
+			for k in D.LEGD:
+				if not cp.has(k):
+					return false
+			return true
+		"myth":
+			for s in cg:
+				if int(cg[s]) >= 5:
+					return true
+			return false
+		"armoury":
+			return D.SLOTS.all(func(s): return int(cg.get(s, -1)) >= 4)
+		"foes":
+			for k in D.FTR:
+				if not M["col"]["foe"].has(k):
+					return false
+			for i in D.BOSS.size():
+				if not M["col"]["foe"].has("b%d" % i):
+					return false
+			return true
+		"asc3": return int(M["ascMax"]) >= 3
+		"asc7": return int(M["ascMax"]) >= 7
+		"heat5": return int(M["heatMax"]) >= 5
+		"heat15": return int(M["heatMax"]) >= 15
+		"deep50": return int(M["deep"]) >= 50
+		"deep70": return int(M["deep"]) >= 70
+		"daily1": return M["daily"].size() >= 1
+		"daily7": return M["daily"].size() >= 7
+	return false
+
+## Unlocks every achievement now met, pays its Honor, and returns the new ones' ids.
+func check_ach() -> Array:
+	var got := []
+	for id in D.ACH:
+		if not M["ach"].has(id) and _ach_met(id):
+			M["ach"][id] = 1
+			M["honor"] += int(D.ACH[id]["h"])
+			got.append(id)
+	return got
+
+## A line for the end screens about new achievements.
+func ach_txt(ids: Array) -> String:
+	var o := []
+	for id in ids:
+		var t := "[b]Achievement: %s[/b] (+%d Honor)" % [D.ACH[id]["n"], D.ACH[id]["h"]]
+		for k in D.LOCK:
+			if D.LOCK[k] == id:
+				t += ". New starting kago: %s" % D.LEGD[k]["n"]
+		o.append(t)
+	return "\n".join(o)
+
+## A legendary kago is open once the achievement that guards it is done.
+func leg_ok(k: String) -> bool:
+	return not D.LOCK.has(k) or M["ach"].has(D.LOCK[k])
+
+func cu(k: String) -> int:
+	if S == null or not (S.get("cu") is Dictionary):
+		return 0
+	return int(S["cu"].get(k, 0))
+
+func heat_of(d) -> int:
+	var h := 0
+	if d is Dictionary:
+		for k in d:
+			h += int(d[k])
+	return h
+
+func curses_open() -> bool:
+	return int(M["ascMax"]) >= 1
+
+func today() -> String:
+	var d := Time.get_date_dict_from_system(true)
+	return "%04d-%02d-%02d" % [d["year"], d["month"], d["day"]]
+
+func daily_done() -> bool:
+	return M["daily"].has(today())
+
+## In a daily shrine run, the rivals and kago at each step come from the date, so every
+## player meets the same climb that day. Duels and chests stay random.
+func _seed_daily(tag: String) -> bool:
+	if S == null or str(S.get("daily", "")) == "":
+		return false
+	seed(hash("%s:%s" % [S["daily"], tag]))
+	return true
+
+func daily_score(st: int, lvl: int) -> int:
+	return (st - 1) * 100 + lvl
+
+## Stage text for the top of the screen, endless stages included.
+func st_txt() -> String:
+	if S == null:
+		return ""
+	return "Stage %d / %d" % [S["st"], D.NS] if int(S["st"]) <= D.NS else "Stage %d · endless" % S["st"]
 
 # ---------- derived numbers ----------
 func lg(k: String) -> int:
@@ -114,7 +375,7 @@ func fr(f: Dictionary) -> int:
 
 func gold_mult() -> float:
 	var c: Dictionary = D.CL[S["cls"]]
-	return (c["gold"] + c.get("gpl", 0.0) * (S["lvl"] - 1)) * (1 + 0.1 * pk("fortune") + 0.1 * lg("gold") + 0.25 * pk("windfall")) * (1 + ab_s("gold"))
+	return (c["gold"] + c.get("gpl", 0.0) * (S["lvl"] - 1)) * (1 + 0.1 * pk("fortune") + 0.1 * lg("gold") + 0.25 * pk("windfall")) * (1 + ab_s("gold")) * (1 - 0.15 * cu("gold"))
 
 func dmul(n: int) -> float:
 	var k := 0
@@ -218,6 +479,8 @@ func stats() -> Dictionary:
 	var leech: float = 0.1 * pk("blood") * (2 if pk("radiance") else 1)
 	var pierce: float = 0.06 * pk("breaker")
 	crit += ab_s("crit")
+	if cu("crit"):
+		crit *= 0.5
 	leech += ab_s("leech")
 	pierce += ab_s("pierce")
 	return {"hp": roundi(hp), "atk": roundi(atk), "def": roundi(df), "crit": crit, "leech": leech, "pierce": pierce, "dodge": minf(0.35, ab_s("dodge"))}
@@ -353,10 +616,10 @@ func fmax(it: Dictionary) -> int:
 	return 3 + int(it["r"])
 
 func fcost(it: Dictionary) -> int:
-	return roundi(D.SELLB[it["r"]] * 3 * (1 + 0.15 * it["l"]) * pow(1.6, int(it.get("f", 0))) * asc_p())
+	return roundi(D.SELLB[it["r"]] * 3 * (1 + 0.15 * it["l"]) * pow(1.6, int(it.get("f", 0))) * asc_p() * (1.5 if cu("forge") else 1.0))
 
 func rcost(it: Dictionary) -> int:
-	return roundi(D.SELLB[it["r"]] * 2 * (1 + 0.15 * it["l"]) * pow(1.3, int(it.get("rf", 0))) * asc_p())
+	return roundi(D.SELLB[it["r"]] * 2 * (1 + 0.15 * it["l"]) * pow(1.3, int(it.get("rf", 0))) * asc_p() * (1.5 if cu("forge") else 1.0))
 
 ## Keeps the same share of health when gear changes.
 func keep_hp(f: Callable) -> void:
@@ -496,7 +759,7 @@ func mk(s: int, b: bool, v: float) -> Dictionary:
 	var lt := 1 + D.LATE * maxf(0, z - 14)
 	var lk := look()
 	lk["o"] = rnd(0, 3)
-	var f := {"lk": lk, "cls": "bushi" if b else pick(D.CL.keys()), "n": D.BOSS[clampi(int(s / D.BE) - 1, 0, D.BOSS.size() - 1)] if b else pick(D.GN) + " " + pick(D.FN),
+	var f := {"lk": lk, "cls": "bushi" if b else pick(D.CL.keys()), "n": D.BOSS[posmod(int(s / D.BE) - 1, D.BOSS.size())] if b else pick(D.GN) + " " + pick(D.FN),
 		"s": s, "z": z, "b": b, "v": v, "tr": []}
 	var hp: float = (30 + 8 * z) * pow(1.028, z) * lt * lpm()
 	var atk: float = (4 + 1.2 * z) * pow(1.02, z) * lt * (1.1 if A >= 5 else 1.0) * lpm()
@@ -509,10 +772,13 @@ func mk(s: int, b: bool, v: float) -> Dictionary:
 	hp *= v * (1.12 if A >= 1 else 1.0) * (((0.6 + 0.018 * z) * (1.25 if A >= 7 else 1.0)) if b else 1.0)
 	atk *= v * (1.08 if A >= 2 else 1.0) * ((0.7 + 0.009 * z) if b else 1.0)
 	df *= 1.05 if b else 1.0
+	# curses
+	hp *= (1 + 0.15 * cu("hp")) * ((1 + 0.25 * cu("boss")) if b else 1.0)
+	atk *= 1 + 0.1 * cu("atk")
 	if b:
-		var bi := clampi(int(s / D.BE) - 1, 0, D.BOSSD.size() - 1)
+		var bi := posmod(int(s / D.BE) - 1, D.BOSSD.size())
 		f["bi"] = bi
-		f["ti"] = D.BOSSD[bi]["ti"]
+		f["ti"] = D.BOSSD[bi]["ti"] if s <= D.NS else "Risen again: " + D.BOSSD[bi]["ti"]
 		f["lk"] = D.BOSSD[bi]["lk"].duplicate()
 	else:
 		# every rival has its own CraftPix figure (ashigaru, archer, banner captain, tengu,
@@ -542,16 +808,24 @@ func mk(s: int, b: bool, v: float) -> Dictionary:
 
 ## What waits at a new stage: a boss, an ambush, or three rivals to choose from (sometimes after a road event).
 func new_riv() -> Array:
+	var seeded := _seed_daily("r%d" % S["st"])
+	var R := _new_riv()
+	if seeded:
+		randomize()
+	return R
+
+func _new_riv() -> Array:
 	if S["st"] % D.BE == 0:
 		return [mk(S["st"], true, 1.0)]
 	var r := randf()
-	if S["st"] > 1 and r < 0.2:
+	var ac := 0.4 if cu("amb") else 0.2
+	if S["st"] > 1 and r < ac:
 		var f := mk(S["st"], false, pick([1.0, 1.0, 1.15]))
 		f["amb"] = 1
 		f["rm"] *= 1.5
 		f["tag"] = "Ambush"
 		return [f]
-	if S["st"] > 1 and r < 0.32:
+	if S["st"] > 1 and r < ac + 0.12:
 		S["ev"] = pick(D.EV.keys())
 	var R := [mk(S["st"], false, 0.9), mk(S["st"], false, 1.0), mk(S["st"], false, 1.15)]
 	# three different kinds of rival where the stretch has them, so the choice never shows
@@ -601,9 +875,18 @@ func _have_god(g: String) -> bool:
 	return false
 
 func offers() -> Array:
+	var seeded := _seed_daily("k%d-%d" % [S["lvl"], S["pend"]])
+	var out := _offers()
+	if seeded:
+		randomize()
+	if cu("kago") and out.size() > 2:
+		out = out.slice(0, 2)
+	return out
+
+func _offers() -> Array:
 	var el := []
 	for k in D.LEGD:
-		if not pk(k) and D.LEGD[k]["req"].all(func(r): return pk(r) > 0):
+		if not pk(k) and leg_ok(k) and D.LEGD[k]["req"].all(func(r): return pk(r) > 0):
 			el.append(k)
 	var av := []
 	for k in D.PK:
@@ -785,14 +1068,17 @@ func lp_txt() -> String:
 		names.append(D.LEGD[k]["n"])
 	return " · Kago %s" % ", ".join(names)
 
-func new_run(name: String, g: String, cls: String, lk: Dictionary, lp: Array = []) -> void:
+func new_run(name: String, g: String, cls: String, lk: Dictionary, lp: Array = [], daily := false) -> void:
 	M["lk"] = lk.duplicate()
 	M["me"] = {"name": name, "g": g, "cls": cls}
 	S = {"name": name, "g": g, "cls": cls, "lk": lk, "lvl": 1, "xp": 0, "gold": float(70 + 100 * lg("start")), "st": 1,
 		"w": {"id": "s1", "s": "w", "n": "Bamboo Sword", "r": 0, "v": 3, "ab": [], "l": 1, "q": 100},
 		"a": {"id": "s2", "s": "a", "n": "Cloth Robe", "r": 0, "d": 1, "h": 6, "ab": [], "l": 1, "q": 100},
 		"inv": [], "pk": {}, "pend": 0, "hp": 0, "rest": 1, "asc": M["asc"], "wins": 0, "losses": 0, "dj": [0, 0, 0, 0, 0], "tl": 0,
-		"ts": Time.get_unix_time_from_system(), "riv": null, "ev": "", "inf": "", "off": null, "lp": lp.duplicate()}
+		"ts": Time.get_unix_time_from_system(), "riv": null, "ev": "", "inf": "", "off": null, "lp": lp.duplicate(),
+		"cu": {} if daily or not curses_open() else M["cu"].duplicate(), "daily": today() if daily else ""}
+	if daily:
+		S["asc"] = 0
 	for k in lp:
 		S["pk"][k] = 1
 		for r in D.LEGD[k]["req"]:
@@ -815,6 +1101,14 @@ func win_fight(me_hp: int, f: Dictionary, st: Dictionary) -> String:
 	S["xp"] += xp
 	S["gold"] += g
 	S["wins"] += 1
+	add_tot("duels")
+	if f.get("b"):
+		add_tot("bosses")
+		M["col"]["foe"]["b%d" % int(f.get("bi", 0))] = 1
+	elif str(f.get("fid", "")) != "":
+		M["col"]["foe"][str(f["fid"])] = 1
+	if f.get("amb"):
+		add_tot("amb")
 	if pk("resolve"):
 		S["hp"] = mini(st["hp"], S["hp"] + ceili(st["hp"] * 0.15 * pk("resolve") * (2 if pk("moonveil") else 1)))
 	var msg := "[b]Victory.[/b] You defeated %s and earned %s gold and %s XP." % [f["n"], fmt(g), fmt(xp)]
@@ -835,18 +1129,42 @@ func win_fight(me_hp: int, f: Dictionary, st: Dictionary) -> String:
 
 ## Ends the run, banks Honor and returns the summary used by the end screens.
 func end_run(victory: bool) -> Dictionary:
+	sync_col()
+	victory = victory or bool(S.get("clear", 0))
 	M["maxLvl"] = maxi(int(M.get("maxLvl", 1)), S["lvl"])
-	var h := roundi((pow(maxf(0, S["st"] - 1), 1.2) * 1.4 + (60 if victory else 0)) * (1 + 0.25 * S["asc"]))
+	var heat := heat_of(S.get("cu"))
+	var h := roundi((pow(maxf(0, S["st"] - 1), 1.2) * 1.4 + (60 if victory else 0)) * (1 + 0.25 * S["asc"]) * (1 + 0.1 * heat))
 	M["honor"] += h
-	M["best"] = maxi(M["best"], D.NS if victory else S["st"])
+	M["best"] = maxi(M["best"], D.NS if victory else mini(S["st"], D.NS))
+	add_tot("runs")
 	var ex := ""
+	if victory:
+		add_tot("clears")
+		if heat > int(M["heatMax"]):
+			M["heatMax"] = heat
+	if S["st"] > D.NS + 1 and S["st"] - 1 > int(M["deep"]):
+		M["deep"] = S["st"] - 1
+		ex += "[b]New endless record: stage %d.[/b] " % M["deep"]
+	var dk := str(S.get("daily", ""))
+	if dk != "" and not M["daily"].has(dk):
+		var cleared: int = S["st"] - 1
+		M["daily"][dk] = {"st": cleared, "lvl": S["lvl"], "score": daily_score(cleared + 1, S["lvl"]), "name": S["name"]}
+		ex += "[b]Daily shrine score: %d[/b] (%d stages, level %d). " % [M["daily"][dk]["score"], cleared, S["lvl"]]
+		# keep the last 30 days
+		var ks: Array = M["daily"].keys()
+		ks.sort()
+		while ks.size() > 30:
+			M["daily"].erase(ks.pop_front())
 	if victory and S["asc"] == M["ascMax"] and M["ascMax"] < 7:
 		M["ascMax"] += 1
-		ex = "[b]Ascension %d unlocked.[/b]" % M["ascMax"]
+		ex += "[b]Ascension %d unlocked.[/b]" % M["ascMax"]
 		for u in D.UL:
 			if u.get("asc", -1) == M["ascMax"]:
 				ex += " Cosmetic unlocked: %s." % u["n"]
-	var out := {"h": h, "ex": ex, "st": mini(S["st"], D.NS), "wins": S["wins"], "losses": S["losses"], "name": S["name"], "lk": S["lk"], "cls": S["cls"], "wr": wr_of()}
+	var na := check_ach()
+	if na.size():
+		ex += ("\n" if ex != "" else "") + ach_txt(na)
+	var out := {"h": h, "heat": heat, "ex": ex, "st": S["st"] - 1 if S["st"] > D.NS else S["st"], "wins": S["wins"], "losses": S["losses"], "name": S["name"], "lk": S["lk"], "cls": S["cls"], "wr": wr_of()}
 	S = null
 	save()
 	return out
