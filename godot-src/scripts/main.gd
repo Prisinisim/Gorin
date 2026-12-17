@@ -1409,7 +1409,7 @@ func hall(msg := "", keep := false) -> void:
 	big_go(app, _hall_goq, ("Begin a new run · best stage %d" % M["best"]) if int(M["best"]) else "Begin your first run", create_screen)
 	var hr := flow(app)
 	hr.alignment = FlowContainer.ALIGNMENT_CENTER
-	for o in [["Daily shrine", daily_screen], ["Collections", collections_screen], ["How to play", func(): menu("howto")], ["Save slot %d" % (G.slot + 1), func(): menu("saves")]]:
+	for o in [["Daily shrine", daily_screen], ["Achievements", collections_screen], ["How to play", func(): menu("howto")], ["Save slot %d" % (G.slot + 1), func(): menu("saves")]]:
 		var b := btn(hr, o[0], o[1], "AltButton")
 		b.name = o[0].split(" ")[0].to_lower()
 	var c := card()
@@ -2954,6 +2954,7 @@ func menu(page := "main", arg := 0) -> void:
 		"howto": _menu_howto(box, arg)
 		"saves": _menu_saves(box, close)
 		"backup": _menu_backup(box, close, w)
+		"combos": _menu_combos(box, w)
 		_: _menu_main(box, close)
 	var row := hrow(box, 10)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -2979,6 +2980,9 @@ func menu(page := "main", arg := 0) -> void:
 				shut = "Done"
 		"saves", "backup":
 			alts.append(btn(row, "Back", func(): menu("main"), "AltButton"))
+		"combos":
+			if arg == 0:
+				alts.append(btn(row, "Back", func(): menu("main"), "AltButton"))
 		_:
 			alts.append(btn(row, "Credits", func(): menu("credits"), "AltButton"))
 	for ab in alts:
@@ -3144,13 +3148,15 @@ func _menu_main(box: VBoxContainer, close: Callable) -> void:
 	# the game: guide, saves, collections
 	var gc := card(box)
 	sect(gc, "Game", "遊", "Save slot %d. Your progress saves by itself." % (G.slot + 1))
+	_menu_unlocks(gc)
 	var gf := flow(gc)
+	btn(gf, "Kago combinations", func(): menu("combos"), "AltButton").name = "combos"
+	btn(gf, "Achievements and unlocks", func():
+		close.call()
+		collections_screen(), "AltButton", busy).name = "achievements"
 	btn(gf, "How to play", func(): menu("howto"), "AltButton")
 	btn(gf, "Save slots", func(): menu("saves"), "AltButton").name = "saves"
 	btn(gf, "Backup code", func(): menu("backup"), "AltButton").name = "backup"
-	btn(gf, "Collections", func():
-		close.call()
-		collections_screen(), "AltButton", busy)
 	# the run
 	if G.S != null:
 		var rc := card(box)
@@ -3166,6 +3172,129 @@ func _menu_main(box: VBoxContainer, close: Callable) -> void:
 			else:
 				eb.set_meta("c", 1)
 				eb.text = "Tap again to end this run")
+
+# What this save has earned and what is still locked, shown under the save slot in the menu.
+func _menu_unlocks(parent: VBoxContainer) -> void:
+	var M := G.M
+	G.sync_col()
+	var cp: Dictionary = M["col"]["pk"]
+	var found := 0
+	for k in cp:
+		if D.PK.has(k) or D.LEGD.has(k):
+			found += 1
+	var nxt := []
+	for k in D.LOCK:
+		if not G.leg_ok(k):
+			nxt.append(k)
+	var combos := 0
+	for k in D.LEGD:
+		if cp.has(k):
+			combos += 1
+	var rows := [["Achievements", M["ach"].size(), D.ACH.size(), UITheme.GOLD],
+		["Kago combinations found", combos, D.LEGD.size(), Color("#a3201c")],
+		["Kago found", found - combos, D.PK.size(), UITheme.HP],
+		["Elements mastered", int(M.get("godai", 0)), D.GODAI.size(), Color("#4a6f8a")]]
+	for r in rows:
+		var rw := hrow(parent)
+		var l := lbl(rw, r[0])
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var v := lbl(rw, "%d / %d" % [r[1], r[2]])
+		v.add_theme_font_override("font", UITheme.bold)
+		v.size_flags_horizontal = Control.SIZE_SHRINK_END
+		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		v.autowrap_mode = TextServer.AUTOWRAP_OFF
+		var bar := FX.Bar.new(float(r[1]) / maxf(1.0, float(r[2])), r[3])
+		bar.custom_minimum_size = Vector2(40, 8)
+		parent.add_child(bar)
+	if nxt.size():
+		var k: String = nxt[0]
+		rt(parent, "%s %s" % [mute("Next combination to unseal:"), mute(D.ACH[D.LOCK[k]]["d"])])
+	else:
+		rt(parent, mute("Every kago combination is unsealed."))
+	line(parent)
+
+
+## How rare a kago combination is: open ones are Rare, and the harder the achievement that
+## unseals one, the rarer it is.
+func combo_rarity(k: String) -> int:
+	match str(D.LOCK.get(k, "")):
+		"":
+			return 2
+		"boss1", "kago20":
+			return 3
+		"boss3", "clear":
+			return 4
+	return 5
+
+func _combo_text(k: String) -> String:
+	var L: Dictionary = D.LEGD[k]
+	var ga: Dictionary = D.GOD[L["g"][0]]
+	var gb: Dictionary = D.GOD[L["g"][1]]
+	var r := combo_rarity(k)
+	var t := "[b]%s[/b]  [color=%s][b]%s[/b][/color]\n" % [L["n"], D.RC[r], D.RN[r]]
+	t += "[color=%s][b]%s[/b][/color] and [color=%s][b]%s[/b][/color]\n" % [Color(ga["c"]).darkened(0.2).to_html(false), ga["n"], Color(gb["c"]).darkened(0.2).to_html(false), gb["n"]]
+	t += "%s\n" % L["d"]
+	t += mute("Born from %s and %s. It turns up in about 1 in 5 full climbs%s." % [D.PK[L["req"][0]]["n"], D.PK[L["req"][1]]["n"], (", once unsealed by %s" % D.ACH[D.LOCK[k]]["n"]) if D.LOCK.has(k) else ""])
+	return t
+
+## The kago combinations: legendary kago born when two gods' blessings meet. Found ones glow in
+## both gods' colours; the rest wait as question marks on grey stone.
+func _menu_combos(box: VBoxContainer, w: float) -> void:
+	var kj := lbl(box, "合", "Kanji", true)
+	kj.add_theme_font_size_override("font_size", 56)
+	kj.add_theme_color_override("font_color", Color("#ffe2a0"))
+	var tl := lbl(box, "Kago combinations", "H1", true)
+	tl.add_theme_color_override("font_color", Color("#fff1d6"))
+	var cp: Dictionary = G.M["col"]["pk"]
+	var n := 0
+	for k in D.LEGD:
+		if cp.has(k):
+			n += 1
+	var sub := lbl(box, "%d of %d found. When you carry the right kago from two gods, their blessings can join." % [n, D.LEGD.size()], "Mute", true)
+	sub.add_theme_color_override("font_color", Color("#d8ccb4"))
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub.custom_minimum_size.x = w
+	var gr := GridContainer.new()
+	gr.columns = 3
+	gr.add_theme_constant_override("h_separation", 8)
+	gr.add_theme_constant_override("v_separation", 8)
+	box.add_child(gr)
+	var dc := card(box)
+	var info := rt(dc, "")
+	info.custom_minimum_size = Vector2(w - 28, 150)
+	var slabs := []
+	var pick_slab := func(i: int):
+		var k: String = D.LEGD.keys()[i]
+		for j in slabs.size():
+			slabs[j].set_picked(j == i)
+		if cp.has(k):
+			info.text = _combo_text(k)
+		elif not G.leg_ok(k):
+			info.text = "[b]Undiscovered[/b]\n%s" % mute("Sealed. %s Then carry the right kago from two gods to find it." % D.ACH[D.LOCK[k]]["d"])
+		else:
+			info.text = "[b]Undiscovered[/b]\n%s" % mute("Carry the right kago from two gods in one run and this blessing may be offered to you.")
+	var first := -1
+	var i := 0
+	for k in D.LEGD:
+		var L: Dictionary = D.LEGD[k]
+		var r := combo_rarity(k)
+		var sl := ComboSlab.new()
+		sl.setup(cp.has(k), Color(D.GOD[L["g"][0]]["c"]), Color(D.GOD[L["g"][1]]["c"]), GOD_KJ.get(L["g"][0], "") + GOD_KJ.get(L["g"][1], ""), L["n"], D.RN[r], Color(D.RC[r]), i)
+		sl.name = "slab_" + k
+		var ii := i
+		sl.tapped.connect(func():
+			A.play("click", 1.0, 0.0, 0.08)
+			pick_slab.call(ii))
+		gr.add_child(sl)
+		slabs.append(sl)
+		if first < 0 and cp.has(k):
+			first = i
+		i += 1
+	if first >= 0:
+		pick_slab.call(first)
+	else:
+		info.text = mute("No combinations found yet. Tap a stone to learn how to find it.")
+
 
 func _menu_credits(box: VBoxContainer) -> void:
 	var kj := lbl(box, "謝辞", "Kanji", true)
@@ -3462,7 +3591,7 @@ func collections_screen() -> void:
 	var M := G.M
 	G.sync_col()
 	var cp: Dictionary = M["col"]["pk"]
-	hero_title(app, "蔵", "Collections")
+	hero_title(app, "蔵", "Achievements and unlocks")
 	var total := D.PK.size() + D.LEGD.size()
 	var found := 0
 	for k in cp:
@@ -3531,16 +3660,8 @@ func collections_screen() -> void:
 				names.append(D.PK[k]["n"] if cp.has(k) else "???")
 		rt(kc, "[color=%s][b]%s %s[/b][/color] %s\n%s" % [D.GOD[g]["c"], GOD_KJ.get(g, ""), D.GOD[g]["n"], mute("· " + D.GOD[g]["t"]), " · ".join(names)])
 	line(kc)
-	lbl(kc, "Legendary kago", "H2")
-	for k in D.LEGD:
-		var t: String
-		if cp.has(k):
-			t = "[b]%s[/b]" % D.LEGD[k]["n"]
-		elif not G.leg_ok(k):
-			t = mute("Locked · %s" % D.ACH[D.LOCK[k]]["d"])
-		else:
-			t = mute("??? · needs %s and %s" % [D.PK[D.LEGD[k]["req"][0]]["n"] if cp.has(D.LEGD[k]["req"][0]) else "???", D.PK[D.LEGD[k]["req"][1]]["n"] if cp.has(D.LEGD[k]["req"][1]) else "???"])
-		rt(kc, t)
+	var cb := btn(kc, "See the kago combinations", func(): menu("combos", 1), "AltButton")
+	cb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	# armoury
 	var gc := card()
 	sect(gc, "Armoury", "武", "The rarest item you have found for each slot.")

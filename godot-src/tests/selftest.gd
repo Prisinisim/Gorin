@@ -541,6 +541,12 @@ func endgame() -> void:
 	m.scroll.scroll_vertical = 1600
 	await wait(0.3)
 	await shot("collections_kago")
+	# kago combinations: found ones lit, the rest grey stones
+	m.menu("combos", 1)
+	await wait(0.4)
+	await shot("menu_combos")
+	if m.get_node("menu").find_children("slab_*", "", true, false).size() != D.LEGD.size():
+		errs.append("combinations page is missing slabs")
 	# menus
 	for pg in ["intro", "howto", "saves", "backup"]:
 		m.menu(pg)
