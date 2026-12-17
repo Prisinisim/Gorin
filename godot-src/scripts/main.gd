@@ -188,7 +188,7 @@ func _notification(what: int) -> void:
 
 # ---------------- page frame ----------------
 func _sharp_text(n: Node) -> void:
-	if n is Label or n is RichTextLabel or n is Button or n is LineEdit or n is TextEdit:
+	if n is Label or n is LinkButton or n is RichTextLabel or n is Button or n is LineEdit or n is TextEdit:
 		n.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 
@@ -3226,7 +3226,15 @@ func _menu_unlocks(parent: VBoxContainer) -> void:
 		var l := LinkButton.new()
 		l.text = r[0]
 		l.name = "link_" + r[4]
-		l.underline = LinkButton.UNDERLINE_MODE_ALWAYS
+		# our own underline: the built-in hairline vanishes at some heights on big screens
+		l.underline = LinkButton.UNDERLINE_MODE_NEVER
+		l.draw.connect(func():
+			var f: Font = l.get_theme_font("font")
+			var fs := l.get_theme_font_size("font_size")
+			var w := f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var y := roundf((l.size.y + f.get_height(fs)) / 2.0 - f.get_descent(fs) + 2.0)
+			var c := Color("#7d1713") if l.button_pressed else (Color("#d1322b") if l.is_hovered() else Color("#a3201c"))
+			l.draw_rect(Rect2(0, y, roundf(w), 2), c))
 		l.add_theme_font_override("font", UITheme.bold)
 		l.add_theme_font_size_override("font_size", rw.get_theme_font_size("font_size", "Label"))
 		l.add_theme_color_override("font_color", Color("#a3201c"))

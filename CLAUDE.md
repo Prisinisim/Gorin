@@ -107,3 +107,4 @@ Files, in load order:
 
 ## Dec 17 (font)
 - Liam picked Cinzel for the game's text. `ui_theme.gd`: body = Cinzel-500, bold and title = Cinzel-700 (title is its own uncached copy). Noto Serif is the fallback for symbols Cinzel lacks (→ ○ ●), Shippori Mincho for kanji, so `UITheme.title` still draws kanji. Cinzel TTFs are latin + latin-ext merged (for ō ū); their .import files need subpixel_positioning=0 like the others. OFL in fonts/OFL-Cinzel.txt; credited with the other fonts.
+- The red links under Game (menu) are LinkButtons: `_sharp_text` now covers LinkButton too, and they draw their own 2px underline (the built-in hairline dropped out at some heights on desktop). LinkButton has no `uppercase` property.

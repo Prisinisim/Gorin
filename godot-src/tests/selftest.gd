@@ -543,6 +543,7 @@ func endgame() -> void:
 	# kago combinations: found ones lit, the rest grey stones
 	m.menu("main")
 	await wait(0.6)
+	await shot("menu_links")
 	for pg in ["combos", "ach", "kago", "godai"]:
 		var lk = m.get_node("menu").find_child("link_" + pg, true, false)
 		if lk == null:
