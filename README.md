@@ -1,39 +1,41 @@
 # Gorin
 
-Gorin (五輪, "the five rings") was first called Samurai Rank. The repository keeps its old name so the play link stays the same.
+Gorin (五輪, "the five rings") was first called Samurai Rank. The old Samurai-Rank play link no longer works; use the one below.
 
-A single-player samurai idle RPG that runs in the browser. Create a samurai, climb 35 stages of auto-battle duels, defeat five warlords, and become Shogun. You have one life per run, but the Honour you earn carries over.
+A single-player samurai idle RPG that runs in the browser, on a phone or a computer. Create a samurai, climb 35 stages of auto-battle duels, defeat five warlords and become Shogun. You have one life per run, but the Honour you earn carries over, and each clear teaches you one of the five elements.
 
-**Play it: https://prisinisim.github.io/Samurai-Rank/**
+**Play it: https://prisinisim.github.io/Gorin/**
 
 ![A duel in Gorin](docs/screenshot.png)
 
 ## How it plays
 
-- **Pick your fights.** Most stages offer a choice of Easy, Fair or Hard rival, each with different rewards, strengths and weaknesses. Every seventh stage is a warlord boss.
-- **One life.** Lose a duel and the run ends. Closing the game mid-duel counts as fleeing, which is also a defeat.
-- **Kago from the gods.** Every level-up offers a choice of kago (加護, blessings) from seven gods. Gods you already follow show up more often, and holding the right pair lets one of eight legendary kago appear in your choices.
-- **Legendary start.** Begin a run with up to three legendary kago already in hand. Each one makes every foe 20% stronger.
-- **Chests and gear.** Five chest tiers drop weapons, armour, helmets and charms in six rarities, from Common to Mythic. Chests open like a slot machine, and you can buy 5, 10 or 25 at once to see the best five pulls. Bosses drop a free chest. Tap any underlined word on an item to see what it does.
+- **Pick your fights.** Each stage offers three rivals, Easy, Fair or Hard, each with its own reward, strengths and weaknesses. Harder rivals pay more gold and XP. A warlord blocks the road every seventh stage, and the last warlord, the Shogun, pays the most.
+- **One life.** The heart at the top is your one life for the run, and the green bar under it is your health. Duels play out on their own. Lose one and the run ends, and closing the game mid-duel restarts that same duel. You can rest once between duels to heal.
+- **A legendary start.** Each run begins with the gods offering three legendary kago, and you take one.
+- **Kago from the gods.** Every level-up offers kago (加護, blessings) from eleven gods: Hachiman, Raijin, Fujin, Susanoo, Amaterasu, Tsukuyomi, Inari, and the element gods Magatsuhi (poison), Suijin (water), Kagutsuchi (fire) and Oyamatsumi (earth). There are 32 kago, and each card shows how many kago you already carry from its gods. Holding the right pair of kago lets one of 13 legendary kago appear in your choices.
+- **Chests and gear.** Five chest tiers drop weapons, armour, helmets and charms in six rarities, from Common to Mythic. Chests open like a slot machine, and you can buy 5, 10 or 25 at once to see the best five pulls. Warlords drop a free chest. Tap any underlined word on an item to see what it does.
 - **The forge.** Forge an item to strengthen it for good, or reforge it to reroll its stats and abilities and keep the version you prefer.
-- **The dojo.** Train for gold by tapping, then hire students who earn it for you, including while you are away (up to two hours).
-- **On the road.** Ambushes and road events turn up between duels: a wandering monk, a hidden hot spring, a dice game, a travelling merchant and more.
+- **The dojo.** Tap five times to finish a training and earn gold, then hire students who earn it for you, also while you are away (up to two hours). Your students and focus stay after a fall and start over when you choose a new ascension.
+- **On the road.** Ambushes and road events turn up between duels: a wandering monk, a hidden hot spring, a dice game, an old battlefield, a swordsmith who re-tempers your blade to your level, the white fox, a tea house, a travelling merchant and more. Buttons that cost gold unlock as soon as you have enough.
 - **Scouts and bribes.** Pay scouts to find three different rivals. When ambushed, bribe one of the ambushers so their leader starts with 30% less health, or pay them all to let you pass.
-- **Retainers.** Hire up to two followers per run and train them with gold: a body double, warrior monk, squire, spearman, servant or shinobi, each helping in a different way.
-- **Honour and ascension.** Every run earns Honour to spend on permanent upgrades in the Hall of Legacy, and temple offerings turn gold into Honour mid-run. Beating the game unlocks ascension levels, each adding a new handicap, up to seven.
-- **Curses.** After your first clear, add curses in the Hall, Hades style: tougher rivals, less gold, no rest, quieter gods. Every point of heat adds 10% Honour.
-- **The endless climb.** Beat the last warlord and keep climbing past stage 35 for more Honour and an endless record.
+- **Retainers.** Hire up to two of six followers per run and train them with gold: a body double, warrior monk, squire, spearman, servant or shinobi, each helping in a different way.
+- **Honour and ascension.** Every run earns Honour to spend on lasting upgrades in the Hall of Legacy, and temple offerings turn gold into Honour mid-run. Clearing the climb opens seven ascension levels, each adding a new handicap.
+- **The five elements.** Each clear at your next ascension teaches one element, Earth, Water, Fire, Wind and finally Sky, with a lasting bonus and a lesson from an old monk on fear and the road.
+- **Curses.** After your first clear, add curses in the Hall: tougher rivals, less gold, no rest, quieter gods and more, up to 15 heat. Every point of heat adds 10% Honour.
+- **The endless climb.** Beat the Shogun and keep climbing past stage 35 for more Honour and an endless record.
 - **Daily shrine.** One climb a day with the same rivals and kago for everyone, scored by stages cleared and level. Shared boards for today and all time, plus your own top 5 (setup in ONLINE.md).
 - **Collections.** A kago scroll, an armoury, the rivals you have beaten and 19 achievements, five of which open new legendary kago.
 - **Three save slots.** Keep up to three samurai, and move a save to another device with a backup code.
+- **Calm by design.** Original music and sound in a zen, earthy style: koto, bamboo, water drops and a singing bowl. The menu has sound and visual settings, How to play and the credits.
 
 ## Classes
 
 | Class | Strengths |
 | --- | --- |
-| Ronin | Attack and critical hits |
-| Bushi | Health and defence |
-| Merchant | Gold and dojo income |
+| Ronin | +20% attack, +1 attack per level, +5% critical chance |
+| Bushi | +30% health, +20% defence, +8% attack, +4 health per level |
+| Merchant | +50% gold (+2% per level), +25% dojo income, and a little more health, attack and defence |
 
 ## Running it locally
 
@@ -43,7 +45,7 @@ There is nothing to install or build, but the game needs to be served rather tha
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000 (the Godot build) or http://localhost:8000/web.html (the JavaScript version).
+Then open http://localhost:8000 (the Godot build, the main game) or http://localhost:8000/web.html (the older JavaScript version, which no longer gets new features).
 
 Progress is saved in the browser's local storage, so it stays on the device and browser you played on.
 
@@ -51,11 +53,12 @@ Progress is saved in the browser's local storage, so it stays on the device and 
 
 - `index.html` sends visitors to the main game, the Godot browser build in `godot/`.
 - `godot-src/` is the Godot project the build is exported from.
-- `web.html` is the JavaScript version of the game. It loads the styles from `css/` and the scripts from `js/`.
-- `js/` holds the game code, split by system. `CLAUDE.md` has the full map.
-- `assets/` holds the pictures.
+- `web.html` is the older JavaScript version of the game, kept as it was before the move to Godot. It loads the styles from `css/` and the scripts from `js/`.
+- `js/` holds the JavaScript version's code, split by system. `CLAUDE.md` has the full map.
+- `assets/` holds the pictures, with the character art packed in `assets/samurai.pak`.
+- `tools/` holds the scripts that pack the art and make the logo, music and sound.
 - `classic.html` is the earlier version of the game, kept for reference.
-- `godot/` is the exported Godot browser build (the main game), served at https://prisinisim.github.io/Samurai-Rank/godot/.
+- `godot/` is the exported Godot browser build (the main game), served at https://prisinisim.github.io/Gorin/godot/.
 
 ## Credits
 

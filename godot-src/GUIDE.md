@@ -1,16 +1,18 @@
-# Samurai Rank in Godot
+# Gorin in Godot
 
-This is Samurai Rank rebuilt in Godot 4.5. It has everything the browser version on your GitHub has:
+This is the Godot 4.5 project for Gorin (first called Samurai Rank), the main game. It has:
 
-- the painted ByteBox samurai, recoloured for your look, with your headgear, mask, hair, crests, mantle, back swords, halo and aura drawn on
+- the painted ByteBox samurai, recoloured for your look, with your headgear, mask, hair, facial hair or makeup, crests, mantle, back swords, halo and aura drawn on
 - CraftPix pixel rivals that change with each stretch of the climb (ashigaru and archers, banner captains, crow and mountain tengu, then kitsune), with their own attack, hurt and death animations
 - five warlords with their own looks, titles and lines of dialogue before, during and after the duel
-- a big start button with a samurai saying on the Hall and end-of-run screens, and art credits when a run is won or lost
-- one-tap chests with the spinning reveal
-- surprise ambushes and the samurai-era road events
-- legendary boons to pick at the start of a run, with foes 20% stronger for each one you take
-- the dojo, shop, gear, hero, boons, Hall of Legacy and ascensions
-- your run saves on its own, and the dojo keeps earning while you're away (up to 2 hours)
+- one life per run (the heart at the top) and a green health bar
+- a legendary kago chosen from three at the start of each run, and kago from eleven gods at every level-up
+- one-tap chests with the slot-machine reveal, gear in four slots, the forge and reforging
+- surprise ambushes, road events, scouts, bribes, the temple, the travelling merchant and six retainers
+- the dojo, which keeps earning while you're away (up to 2 hours) and keeps your students after a fall
+- the Hall of Legacy, seven ascensions, curses, the five elements story and the endless climb
+- the daily shrine with shared boards, collections and achievements, three save slots and backup codes
+- original calm music and sound, and a menu with sound and visual settings, How to play and the credits
 
 ## 1. Install Godot
 
@@ -21,7 +23,7 @@ Any 4.5.x version works. A newer 4.x version will also open the project; it may 
 
 ## 2. Open and play
 
-1. Unzip `samurai-rank-godot.zip` somewhere you'll keep it.
+1. Clone the repo, or unzip a copy of the project, somewhere you'll keep it. Run the two commands in step 4 first.
 2. Start Godot. In the Project Manager, choose **Import**, pick the `project.godot` file in the unzipped folder, then **Import & Edit**.
 3. The first open takes a minute while Godot imports the art.
 4. Press **F5** (or the play button at the top right) to play.
@@ -44,11 +46,11 @@ Browsers won't run a Godot game opened straight from a file. In Godot, click the
 
 ### Put it on GitHub Pages
 
-In your Samurai-Rank repo the Godot build is the main game: the root `index.html` just forwards visitors to the `godot/` folder. The JavaScript version is kept at `web.html` and the old game at `classic.html`. To publish a new Godot build:
+In your Gorin repo the Godot build is the main game: the root `index.html` just forwards visitors to the `godot/` folder. The JavaScript version is kept at `web.html` and the old game at `classic.html`. To publish a new Godot build:
 
 1. In your repo on GitHub, choose **Add file > Upload files**.
 2. Drag in a folder named `godot` that holds everything from your export folder (`index.html`, `index.js`, `index.pck`, `index.wasm` and the icons).
-3. Commit. After a minute or two it plays at `https://<your-username>.github.io/Samurai-Rank/godot/`.
+3. Commit. After a minute or two it plays at `https://<your-username>.github.io/<repo name>/godot/`.
 
 Replace the files already in `godot/` with the new export's files, and the main link plays the new build.
 
@@ -64,9 +66,10 @@ The ByteBox and CraftPix frames are not stored in this repo as loose files. Befo
 
 ```
 python3 tools/pack_art.py godot
+python3 tools/make_sounds.py
 ```
 
-Those unpacked files are ignored by git, so they stay on your computer.
+The first unpacks the art. The second makes the music and sound effects into `audio/` (it needs numpy). Those files are ignored by git, so they stay on your computer.
 
 `art/face.json` (where the face sits in each painted frame, for beards and makeup) is committed. If the painted art ever changes, run `python3 tools/face_points.py` after unpacking to rebuild it.
 
@@ -77,7 +80,7 @@ The ByteBox and CraftPix art may be used in your game, but not shared on its own
 
 | Folder | What it holds |
 | --- | --- |
-| `scripts/data.gd` | All the game data: classes, boons, legendary boons, chests, dojo students, events, names, colours |
+| `scripts/data.gd` | All the game data: classes, kago, legendary kago, chests, dojo students, events, curses, achievements, the five elements, names, colours |
 | `scripts/game.gd` | The game rules: stats, foes, rewards, chests, events, saving |
 | `scripts/main.gd` | Every screen, the fights and the chest opening |
 | `scripts/paint.gd`, `shaders/recolor.gdshader` | Recolouring the painted samurai and drawing the gear |
@@ -86,11 +89,11 @@ The ByteBox and CraftPix art may be used in your game, but not shared on its own
 | `art/` | The ByteBox frames, the battle scene and the chest rays |
 | `tests/selftest.gd` | A test that clicks through every screen and saves screenshots |
 
-Easy things to tweak in `scripts/game.gd`: `LPMAX` (how many legendary boons you may take, now 3) and `LPS` (how much stronger foes get per legendary, now 0.2 = 20%).
+Easy things to tweak: `D.HARD` in `scripts/data.gd` (how much tougher every foe is, now 2.24), and `LPMAX` and `LPS` in `scripts/game.gd` (how many legendary kago a run starts with, now 1, and how much stronger foes get per legendary, now 0).
 
-Gold sinks, also in `scripts/game.gd`: `fcost` and `fmax` (forge price and how far each rarity can be forged), `rcost` (reforge price), `scost`, `bcost` and `pcost` (scouts, bribes and paying off an ambush), `tcost_t` and `t_hon` (temple offering price and Honor), `mi_p` (travelling merchant price). New helmet and charm names are `KN` and `ON` in `scripts/data.gd`.
+Gold sinks, also in `scripts/game.gd`: `fcost` and `fmax` (forge price and how far each rarity can be forged), `rcost` (reforge price), `scost`, `bcost` and `pcost` (scouts, bribes and paying off an ambush), `tcost_t` and `t_hon` (temple offering price and Honour), `mi_p` (travelling merchant price). New helmet and charm names are `KN` and `ON` in `scripts/data.gd`.
 
-The save file lives in Godot's user folder (`user://samurai-rank.json`). It is separate from the browser version's save.
+The first save slot lives in Godot's user folder (`user://samurai-rank.json`), the other two slots and the settings in files beside it. They are separate from the JavaScript version's save.
 
 ## Running the screen test
 
