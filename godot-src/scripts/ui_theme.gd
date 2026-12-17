@@ -28,10 +28,14 @@ static func _font(path: String, fallbacks: Array) -> FontFile:
 
 static func build() -> Theme:
 	var jp: FontFile = load("res://fonts/ShipporiMincho-Bold.ttf")
-	body = _font("res://fonts/NotoSerif-400.ttf", [jp])
-	bold = _font("res://fonts/NotoSerif-700.ttf", [jp])
-	title = ResourceLoader.load("res://fonts/ShipporiMincho-Bold.ttf", "", ResourceLoader.CACHE_MODE_IGNORE)
-	title.fallbacks = [bold]
+	# Cinzel carries the Latin text; Noto Serif fills symbols it lacks, Shippori the kanji
+	var noto: FontFile = load("res://fonts/NotoSerif-400.ttf")
+	var noto_b: FontFile = _font("res://fonts/NotoSerif-700.ttf", [jp])
+	noto.fallbacks = [jp]
+	body = _font("res://fonts/Cinzel-500.ttf", [noto, jp])
+	bold = _font("res://fonts/Cinzel-700.ttf", [noto_b, jp])
+	title = ResourceLoader.load("res://fonts/Cinzel-700.ttf", "", ResourceLoader.CACHE_MODE_IGNORE)
+	title.fallbacks = [jp, noto_b]
 	var t := Theme.new()
 	t.default_font = body
 	t.default_font_size = BODY_SIZE

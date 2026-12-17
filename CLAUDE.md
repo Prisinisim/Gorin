@@ -104,3 +104,6 @@ Files, in load order:
 - `_tile_grid` lays out ComboSlab tiles with an info card; `compact` gives small 4-wide tiles (achievements, kago), `talisman` draws round stone talismans with vines at the base, a halo and a shaft of light in the gods' colours, and each kanji/word glowing in its god's colour (combinations, elements). Element colours are GODAI_C.
 - Chests: a square stage (`chest_stage`) with the chest glowing in the best prize's rarity colour in the middle; on the tap the four prizes pop out to the four corners as separate squares showing "?", then spin; a second tap or Skip speeds them up. Several chests show the best four.
 - Kago pick sound (`kago` in make_sounds.py) no longer has a singing bowl or high notes: low splash, low droplets, a warm low koto chord and a flute breath rising A to D. He found the old one too bell like.
+
+## Dec 17 (font)
+- Liam picked Cinzel for the game's text. `ui_theme.gd`: body = Cinzel-500, bold and title = Cinzel-700 (title is its own uncached copy). Noto Serif is the fallback for symbols Cinzel lacks (→ ○ ●), Shippori Mincho for kanji, so `UITheme.title` still draws kanji. Cinzel TTFs are latin + latin-ext merged (for ō ū); their .import files need subpixel_positioning=0 like the others. OFL in fonts/OFL-Cinzel.txt; credited with the other fonts.

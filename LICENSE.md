@@ -14,5 +14,5 @@ These parts are not owned by Prisinisim and stay under their makers' own licence
 
 - Samurai character art: "Samurai Character" by ByteBox (https://bytebox.itch.io/samurai-character).
 - Rival and yokai art: "Free Samurai Pixel Art Sprite Sheets" and "Free Yokai Pixel Art Character Sprites" by CraftPix.net (https://craftpix.net/).
-- Fonts: Shippori Mincho and Noto Serif, under the SIL Open Font License 1.1.
+- Fonts: Cinzel, Shippori Mincho and Noto Serif, under the SIL Open Font License 1.1.
 - Godot Engine, under the MIT licence (the full notice is in the game's menu).

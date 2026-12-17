@@ -3539,7 +3539,7 @@ func _menu_credits(box: VBoxContainer) -> void:
 	t += "[b]Samurai character art[/b]\n“Samurai Character” by [url=https://bytebox.itch.io/samurai-character]ByteBox[/url]\n\n"
 	t += "[b]Rival and yokai art[/b]\n“Free Samurai Pixel Art Sprite Sheets” and “Free Yokai Pixel Art Character Sprites” by [url=https://craftpix.net/]CraftPix.net[/url]\n\n"
 	t += "[b]Music and sound[/b]\nOriginal music and sound effects made for Gorin\n\n"
-	t += "[b]Fonts[/b]\nShippori Mincho, © The Shippori Mincho Project Authors, and Noto Serif, © The Noto Project Authors, both under the SIL Open Font License 1.1\n\n"
+	t += "[b]Fonts[/b]\nCinzel, © The Cinzel Project Authors, Shippori Mincho, © The Shippori Mincho Project Authors, and Noto Serif, © The Noto Project Authors, all under the SIL Open Font License 1.1\n\n"
 	t += "[b]Engine[/b]\nMade with [url=https://godotengine.org]Godot Engine[/url]"
 	t += "\n\n[b]Copyright[/b]\nGorin, its code, design, story, writing, music and sound are © 2026 Prisinisim. All rights reserved. The art, fonts and engine named above belong to their makers and are used under their own licences."
 	var r := rt(c, t)
