@@ -25,6 +25,9 @@ const COL_W := 560.0
 
 func _ready() -> void:
 	randomize()
+	# Text is drawn without mipmaps: the project's mipmapped default suits the painted art,
+	# but on scaled screens (a computer above all) it blurs letters unevenly.
+	get_tree().node_added.connect(_sharp_text)
 	theme = UITheme.build()
 	_build_frame()
 	G.load_game()
@@ -184,6 +187,11 @@ func _notification(what: int) -> void:
 		_t_vel = 0.0
 
 # ---------------- page frame ----------------
+func _sharp_text(n: Node) -> void:
+	if n is Label or n is RichTextLabel or n is Button or n is LineEdit or n is TextEdit:
+		n.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+
+
 func _build_frame() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var bg := TextureRect.new()
