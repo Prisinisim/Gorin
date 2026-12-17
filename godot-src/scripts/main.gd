@@ -2920,7 +2920,8 @@ func menu(page := "main", arg := 0) -> void:
 	ov.size = vs
 	add_child(ov)
 	var dark := ColorRect.new()
-	dark.color = Color(0.05, 0.02, 0.02, 0.86)
+	# nearly opaque, so the page behind doesn't show through as a faded second layer of text
+	dark.color = Color(0.05, 0.02, 0.02, 0.96)
 	dark.size = vs
 	dark.mouse_filter = Control.MOUSE_FILTER_STOP
 	ov.add_child(dark)
@@ -2992,6 +2993,16 @@ func menu(page := "main", arg := 0) -> void:
 		var sc := minf(1.0, (v2.y - 32) / maxf(bs.y, 1.0))
 		box.scale = Vector2(sc, sc)
 		box.position = Vector2((v2.x - bs.x * sc) / 2, maxf(16, (v2.y - bs.y * sc) / 2))
+	# text that sits straight in a card gets the card's full inner width from the start, so it
+	# wraps once at its real width and the card is tall enough for every line
+	for p in box.get_children():
+		if p is PanelContainer and p.get_child_count() and p.get_child(0) is VBoxContainer:
+			for r in p.get_child(0).get_children():
+				if r is RichTextLabel:
+					r.custom_minimum_size.x = w - 28
+	# never cut off the bottom of a line of text
+	for r in box.find_children("*", "RichTextLabel", true, false):
+		r.clip_contents = false
 	box.modulate.a = 0.0
 	var last := Vector2(-1, -1)
 	var steady := 0
@@ -3009,6 +3020,12 @@ func menu(page := "main", arg := 0) -> void:
 		last = box.size
 	fit.call()
 	box.modulate.a = 1.0
+	# fit again once the text has laid out at its final size
+	for _f in 3:
+		await get_tree().process_frame
+		if not is_instance_valid(ov):
+			return
+	fit.call()
 	var refit := func():
 		if is_instance_valid(ov):
 			fit.call()
