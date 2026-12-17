@@ -2,7 +2,7 @@
 
 Gorin (五輪, "the five rings") was first called Samurai Rank. The old Samurai-Rank play link no longer works; use the one below.
 
-A single-player samurai idle RPG that runs in the browser, on a phone or a computer. Create a samurai, climb 35 stages of auto-battle duels, defeat five warlords and become Shogun. You have one life per run, but the Honour you earn carries over, and each clear teaches you one of the five elements.
+A calm, single-player samurai roguelite RPG that runs in the browser, on a phone or a computer. Create a samurai, climb 35 stages of auto-battle duels, defeat five warlords and become Shogun. You have one life per run, but the Honour you earn carries over, and each clear teaches you one of the five elements.
 
 **Play it: https://prisinisim.github.io/Gorin/**
 

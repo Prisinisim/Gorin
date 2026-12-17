@@ -1,6 +1,6 @@
 # Gorin
 
-Gorin (first called Samurai Rank; the repo was renamed from Samurai-Rank to Gorin on Dec 16) is a single-player samurai idle RPG for the browser. The main game is the Godot build (see the next paragraph). Most of this file describes the older JavaScript version, which is plain HTML, CSS and JavaScript: no framework, no build step, no dependencies.
+Gorin (first called Samurai Rank; the repo was renamed from Samurai-Rank to Gorin on Dec 16) is a single-player samurai roguelite RPG for the browser (his chosen wording, Dec 16). The main game is the Godot build (see the next paragraph). Most of this file describes the older JavaScript version, which is plain HTML, CSS and JavaScript: no framework, no build step, no dependencies.
 
 Live at https://prisinisim.github.io/Gorin/. GitHub Pages serves the root of `main`, so pushing to `main` deploys.
 
