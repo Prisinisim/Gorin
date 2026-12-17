@@ -170,6 +170,29 @@ var PK := {
 	"stone": {"g": "oya", "n": "Rooted Stance", "d": "Each hit you take adds a stone stack (up to 5) that raises your defence 4% for the duel", "m": 3},
 	"quake": {"g": "oya", "n": "Earthshaker", "d": "Your strikes add 15% of your defence as extra damage", "m": 3},
 	"boulder": {"g": "oya", "n": "Unmoving Mountain", "d": "The first enemy strike each duel does no damage (the first two at rank II)", "m": 2},
+	# more base kago, two for each god
+	"valour": {"g": "hach", "n": "Warlord’s Bane", "d": "Deal 12% more damage to bosses", "m": 3},
+	"discipline": {"g": "hach", "n": "Steel Discipline", "d": "+6% defence, and your strikes ignore 3% of enemy defence", "m": 3},
+	"spark": {"g": "rai", "n": "Static Edge", "d": "Your critical hits deal 20% more damage", "m": 3},
+	"storm": {"g": "rai", "n": "Storm Front", "d": "Thunderclap lightning strikes 25% harder", "m": 2},
+	"tailwind": {"g": "fuj", "n": "Tailwind", "d": "Each dodge heals 4% of your health", "m": 3},
+	"swallow": {"g": "fuj", "n": "Swallow Cut", "d": "+6% attack and 2% chance to dodge", "m": 3},
+	"coil": {"g": "sus", "n": "Serpent Coil", "d": "Below half health, take 6% less damage", "m": 3},
+	"molt": {"g": "sus", "n": "Shed Skin", "d": "Once per duel, when you fall below 30% health, heal 15% of your health", "m": 2},
+	"dawnlight": {"g": "ama", "n": "First Light", "d": "Heal 6% of your health as each duel begins", "m": 3},
+	"flare": {"g": "ama", "n": "Solar Flare", "d": "Your critical hits heal 3% of your health", "m": 3},
+	"shade": {"g": "tsu", "n": "Moon Shadow", "d": "3% chance to dodge an attack", "m": 3},
+	"harvest": {"g": "tsu", "n": "Night Harvest", "d": "+12% experience and +5% gold from wins", "m": 2},
+	"bale": {"g": "ina", "n": "Rice Bale", "d": "The healer charges 15% less", "m": 2},
+	"tithe": {"g": "ina", "n": "Fox Tithe", "d": "Treasure chests cost 6% less", "m": 3},
+	"rotting": {"g": "mag", "n": "Rotting Touch", "d": "Your strikes deal 4% more for each poison stack on the foe", "m": 2},
+	"nightshade": {"g": "mag", "n": "Nightshade", "d": "Foes start each duel with a poison stack", "m": 2},
+	"ripple": {"g": "sui", "n": "Ripple", "d": "When your water shield breaks, the foe is pulled off balance and loses their next attack", "m": 1},
+	"current": {"g": "sui", "n": "Strong Current", "d": "Undertow also strikes for 30% of your attack", "m": 2},
+	"smoke": {"g": "kag", "n": "Smokescreen", "d": "Burning foes miss 8% of their strikes", "m": 2},
+	"hearth": {"g": "kag", "n": "Hearth Fire", "d": "+5% attack and +5% health", "m": 3},
+	"bedrock": {"g": "oya", "n": "Bedrock", "d": "+6% defence and +4% health", "m": 3},
+	"landslide": {"g": "oya", "n": "Landslide", "d": "Each stone stack adds 3% to your damage", "m": 2},
 }
 
 var LEGD := {
@@ -193,10 +216,17 @@ var TS := {"plate": ["Plate armour", "40% more defence"], "fury": ["Fury", "25% 
 
 var BOSS := ["Tomoe the Bandit Queen", "Kuro the Iron Monk", "Oda the Warlord", "Akechi the Shadow", "Shogun Ashikaga"]
 var RK := ["Ashigaru", "Samurai", "Hatamoto", "Gokenin", "Taisho", "Karo", "Daimyo", "Bannerman", "Warlord", "Shogun"]
-## Dojo students: name, base cost, gold per second.
-## Dojo students: name, first price, gold per second. Prices rise 18% per student and income grows x1.5 at each MS milestone.
-var DB := [["Training Dummy", 15, 0.06], ["Apprentice", 100, 0.4], ["Sensei", 700, 3.0], ["Shrine Keeper", 5200, 20.0], ["Grandmaster", 40000, 150.0]]
-var MS := [10, 25, 50, 100]
+## Dojo students: name, first price, gold per second at level 1.
+## Scaled like Clicker Heroes' heroes: each next student costs and earns in the same ratios as the next hero,
+## a level costs 7% more than the last, income doubles at each MS milestone, then x4 every 25 levels from 200
+## (x10 at each thousand).
+var DB := [["Training Dummy", 15, 0.06], ["Apprentice", 75, 0.264], ["Spear Novice", 300, 0.888], ["Archer", 1200, 2.94],
+	["Sensei", 6000, 11.71], ["Shrine Keeper", 30000, 44.7], ["Ronin Swordsman", 120000, 130.3], ["Mountain Monk", 750000, 565.7],
+	["Grandmaster", 4500000, 2232.0], ["Kensei", 30000000, 9384.0]]
+## Devotion bonus to attack and health for carrying 0..5 different kago from one god.
+var DEV := [0.0, 0.0, 0.05, 0.12, 0.22, 0.35]
+var MS := [10, 25, 50, 75, 100, 125, 150, 175]
+const DGROW := 1.07
 var ASC := ["Enemies have 12% more health", "Enemies have 8% more attack", "Enemies have one fewer weakness", "Rest heals 20% instead of 30%", "Enemies hit 10% harder", "Chests cost 25% more", "Bosses gain an extra strength and 25% more health"]
 var LG := [
 	{"k": "dmg", "n": "Bushido Spirit", "d": "+5% damage per rank", "m": 10},
@@ -377,7 +407,7 @@ var INTRO := "The old shogun is dead, and five warlords hold the mountain road t
 var HOWTO := [
 	["道", "The climb", "Each stage, choose one of three rivals: Easy, Fair or Hard. Harder rivals pay more gold and XP. A warlord blocks the road every seventh stage, and some stages hide an ambush you can’t turn down."],
 	["闘", "Duels", "Duels play out on their own. Health, attack, defence and critical chance decide them. Read each rival’s weaknesses and strengths before you choose. Lose a duel and the run ends, so rest when you’re hurt."],
-	["加護", "Kago", "Each level, the gods offer kago, blessings that change how you fight. Two kago from the right pair of gods can open a legendary kago, so build around one or two gods."],
+	["加護", "Kago", "Each level, the gods offer kago, blessings that change how you fight. Two kago from the right pair of gods can open a legendary kago, so build around one or two gods. Every extra kago from the same god adds devotion, more attack and health, and that god offers you more often."],
 	["刀", "Gear and gold", "Buy chests in the Shop and wear the best weapon, armour, helmet and charm in Gear, then forge them stronger. Train in the Dojo for gold, and hire retainers to fight beside you."],
 	["誉", "Honour", "When a run ends you earn Honour. Spend it in the Hall of Legacy on lasting upgrades. Clear the climb to open ascensions, curses, the endless climb and more Honour. The daily shrine gives everyone the same climb each day."],
 ]

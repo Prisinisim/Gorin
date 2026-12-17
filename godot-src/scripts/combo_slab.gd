@@ -53,6 +53,7 @@ func setup(found: bool, col_a: Color, col_b: Color, kj: String, title: String, r
 		var mix := c1.lerp(c2, 0.5)
 		var nl := _text(v, title, UITheme.bold, 13, mix.lightened(0.7))
 		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_fit_words(nl, 13)
 		_glow(nl, mix)
 		var rl := _text(v, rarity, UITheme.bold, 11, rcol.lightened(0.6))
 		_glow(rl, rcol)
@@ -60,6 +61,7 @@ func setup(found: bool, col_a: Color, col_b: Color, kj: String, title: String, r
 		_text(v, kj, UITheme.title, 18 if compact else 22, Color("#fff8e6"))
 		var nl := _text(v, title, UITheme.bold, 12 if compact else 14, Color.WHITE)
 		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_fit_words(nl, 12 if compact else 14)
 		if rarity != "":
 			var sl := _text(v, rarity, UITheme.bold, 10 if compact else 12, rcol.lightened(0.55))
 			sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -88,6 +90,28 @@ func _text(parent: Control, t: String, font: Font, sz: int, col: Color) -> Label
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(l)
 	return l
+
+
+## Shrinks a label's font until its longest word fits on one line, so no word breaks in the middle.
+func _fit_words(l: Label, sz: int) -> void:
+	var fit := func():
+		var w := l.size.x - 6
+		if w <= 6:
+			return
+		var f: Font = l.get_theme_font("font")
+		var s := sz
+		while s > 8:
+			var ok := true
+			for word in l.text.split(" "):
+				if f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x > w:
+					ok = false
+					break
+			if ok:
+				break
+			s -= 1
+		if l.get_theme_font_size("font_size") != s:
+			l.add_theme_font_size_override("font_size", s)
+	l.resized.connect(fit)
 
 
 ## A soft light of the god's colour around a word.

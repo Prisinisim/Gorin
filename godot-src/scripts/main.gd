@@ -12,6 +12,7 @@ var busy := false
 var _no_perk := false
 const DOJO_TAPS := 5
 var _dojo_taps := 0
+var _dj_buy := 1
 var spd := 1
 var gold_rt: RichTextLabel = null
 var cost_buttons: Array = []
@@ -452,7 +453,7 @@ func _word(meta) -> void:
 func mute(t: String) -> String:
 	return "[color=#6b5f50][font_size=%d]%s[/font_size][/color]" % [UITheme.MUTE_SIZE, t]
 
-func btn(parent: Control, t: String, cb: Callable, variation := "", disabled := false, cost := -1) -> Button:
+func btn(parent: Control, t: String, cb: Callable, variation := "", disabled := false, cost: float = -1) -> Button:
 	var b := Button.new()
 	b.text = t
 	if variation != "":
@@ -947,7 +948,7 @@ func tab_d() -> void:
 	tb.button_down.connect(func(): tb.scale = Vector2(0.97, 0.97))
 	tb.button_up.connect(func(): tb.scale = Vector2.ONE)
 	tb.resized.connect(func(): tb.pivot_offset = tb.size / 2)
-	lbl(c, "Training pays only a trickle. The real income comes from your students: each kind earns 1.5 times as much at 10, 25, 50 and 100 owned. Your dojo keeps earning while you are away (up to 2 hours). Your students and focus stay with you after a fall and start over when you climb a new ascension.", "Mute", true)
+	lbl(c, "Training pays only a trickle. The real income comes from your students. Each level costs 7% more than the last, and a student's income doubles at levels 10, 25, 50, 75, 100, 125, 150 and 175, then grows four times over every 25 levels from 200. Levelling a cheaper student is often worth more than the newest one. Your dojo keeps earning while you are away (up to 2 hours). Your students and focus stay with you after a fall and start over when you climb a new ascension.", "Mute", true)
 	var u := card()
 	sect(u, "Dojo upgrades", "鍛", "Sharpen your focus and take on students.")
 	var r := hrow(u)
@@ -957,24 +958,44 @@ func tab_d() -> void:
 			S["gold"] -= G.tcost()
 			S["tl"] += 1
 			ui(), "", S["gold"] < G.tcost(), G.tcost())
+	# buy one level at a time, or 10, 25 or 100 at once
+	line(u)
+	var br := hrow(u)
+	lbl(br, "Buy", "Mute").size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for k in [1, 10, 25, 100]:
+		var kk: int = k
+		var bb := btn(br, "×%d" % k, func():
+			_dj_buy = kk
+			ui(), "" if _dj_buy == k else "AltButton")
+		bb.name = "djbuy_%d" % k
+	var shown := 0
 	for i in D.DB.size():
 		var b: Array = D.DB[i]
-		var n := int(S["dj"][i])
+		var n := G.djn(i)
+		# a student shows once the one before it has been hired
+		if i > 0 and G.djn(i - 1) == 0 and n == 0:
+			if shown <= i:
+				line(u)
+				lbl(u, "Hire a %s to meet the next student." % D.DB[i - 1][0], "Mute")
+			break
+		shown += 1
 		var x: float = G.dmul(n)
-		var nm = null
-		for m in D.MS:
-			if m > n:
-				nm = m
-				break
+		var nm := G.dnext(n)
+		var each: float = b[2] * x
 		line(u)
 		var rw := hrow(u)
-		rt(rw, "[b]%s[/b] %s\n%s" % [b[0], mute("×%d%s" % [n, (" · ×%s bonus" % G.f2(x)) if x > 1 else ""]), mute("%s gold/s each%s" % [G.f2(b[2] * x), (" · income ×1.5 at %d" % nm) if nm != null else ""])])
+		rt(rw, "[b]%s[/b] %s\n%s" % [b[0], mute("lvl %d%s" % [n, (" · ×%s" % G.fmt(x)) if x > 1 else ""]), mute("%s gold/s%s%s" % [G.f2(b[2] * n * x), (" · +%s per level" % G.f2(each)) if n else " · %s at level 1" % G.f2(b[2]), (" · ×%d at %d" % [10 if nm % 1000 == 0 else (4 if nm >= 200 else 2), nm]) if nm > 0 else ""])])
 		var idx: int = i
-		btn(rw, "%s gold" % G.fmt(G.dcost(i)), func():
-			if S["gold"] >= G.dcost(idx):
-				S["gold"] -= G.dcost(idx)
-				S["dj"][idx] = int(S["dj"][idx]) + 1
-				ui(), "", S["gold"] < G.dcost(i), G.dcost(i))
+		var k: int = _dj_buy
+		var cst: float = G.dcost(i, k)
+		var hb := btn(rw, "%s · %s gold" % [("+%d" % k) if k > 1 else ("Hire" if n == 0 else "+1"), G.fmt(cst)], func():
+			var cc: float = G.dcost(idx, k)
+			if S["gold"] >= cc:
+				S["gold"] -= cc
+				G.dj_add(idx, k)
+				A.play("coin", 1.0, -6.0)
+				ui(), "", S["gold"] < cst, cst)
+		hb.name = "dj_%d" % i
 	lbl(u, "Income: %s gold per second." % G.f1(G.gps()), "Mute")
 
 func tip_text(c: Dictionary) -> String:
@@ -1174,7 +1195,7 @@ func tab_h() -> void:
 	ac.add_child(gr)
 	for pr in [["Health", "%d / %d" % [S["hp"], st["hp"]]], ["Attack", str(st["atk"])], ["Defence", str(st["def"])], ["Critical chance", "%d%%" % roundi(st["crit"] * 100)],
 			["Lifesteal", "%d%%" % roundi(st["leech"] * 100)], ["Armour piercing", "%d%%" % roundi(st["pierce"] * 100)], ["Evasion", "%d%%" % roundi((st["dodge"] + 0.07 * G.pk("wind")) * 100)],
-			["Healing after a win", "%d%%" % roundi(G.ab_s("mend") * 100)], ["XP bonus", "+%d%%" % roundi(((1 + 0.2 * G.pk("scholar")) * (1 + G.ab_s("wis")) - 1) * 100)], ["Gold bonus", "%+d%%" % roundi((G.gold_mult() - 1) * 100)],
+			["Healing after a win", "%d%%" % roundi(G.ab_s("mend") * 100)], ["XP bonus", "+%d%%" % roundi(((1 + 0.2 * G.pk("scholar") + 0.12 * G.pk("harvest")) * (1 + G.ab_s("wis")) - 1) * 100)], ["Gold bonus", "%+d%%" % roundi((G.gold_mult() - 1) * 100)], ["Devotion", "+%d%%" % roundi(G.devotion() * 100)],
 			["Power rating", str(G.pw(st["hp"], st["atk"], st["def"]))], ["Experience", "%d / %d" % [S["xp"], G.need()]]]:
 		lbl(gr, pr[0])
 		var v := Label.new()
@@ -1191,7 +1212,7 @@ func perk_cards() -> void:
 		if G.pk(k):
 			own = true
 	var c := card()
-	sect(c, "Kago", "加護", "Blessings from the gods, earned as you level up.")
+	sect(c, "Kago", "加護", "Blessings from the gods, earned as you level up. Carry several from one god for devotion: more attack and health the deeper you go.")
 	if not own:
 		lbl(c, "None yet. Level up to receive your first.", "Mute")
 	else:
@@ -1200,6 +1221,9 @@ func perk_cards() -> void:
 			if not ks.any(func(k): return G.pk(k) > 0):
 				continue
 			var t := "[b]%s[/b] %s" % [G.col(D.GOD[g]["n"], D.GOD[g]["c"]), mute(D.GOD[g]["t"])]
+			var gn := G.god_n(g)
+			var nx := G.dev_of(gn + 1) if gn < 5 else 0.0
+			t += "\n" + ("[b]Devotion %d[/b] · +%d%% attack and health%s" % [gn, roundi(G.dev_of(gn) * 100), (" · next +%d%%" % roundi(nx * 100)) if nx > 0 else ""] if gn >= 2 else mute("Carry a second kago of %s for devotion: +%d%% attack and health" % [D.GOD[g]["n"], roundi(G.dev_of(2) * 100)]))
 			if D.GODL.has(g):
 				t += "\n[i]%s[/i]" % mute(D.GODL[g])
 			for k in ks:
@@ -1663,7 +1687,7 @@ func kago_popup(offer: Array, on_pick: Callable, title := "The gods offer a bles
 		for gg in gs:
 			var gn := G.god_n(gg)
 			gods.append("[color=%s]%s[/color]%s" % [Color(D.GOD[gg]["c"]).lightened(0.3).to_html(false), D.GOD[gg]["n"],
-				(" [color=#ffd977]· you carry %d[/color]" % gn) if gn > 0 else ""])
+				(" [color=#ffd977]· you carry %d%s[/color]" % [gn, ("; one more makes devotion +%d%%" % roundi(G.dev_of(gn + 1) * 100)) if not is_l and not G.pk(k) and G.dev_of(gn + 1) > G.dev_of(gn) else ""]) if gn > 0 else ""])
 		var foot := ""
 		if is_l:
 			var reqs := []
@@ -2149,9 +2173,13 @@ func fight(i: int) -> void:
 		A.play("gong")
 	spd = int(G.M.get("spd", 1))
 	var st := G.stats()
-	var me := {"hp": maxi(1, S["hp"]), "max": st["hp"], "rage": 0, "used": 0, "sh": 0, "stone": 0, "pg": 0, "moon": 0, "gust": 0}
+	var me := {"hp": maxi(1, S["hp"]), "max": st["hp"], "rage": 0, "used": 0, "sh": 0, "stone": 0, "pg": 0, "moon": 0, "gust": 0, "molt": 0}
 	if G.pk("mist"):
 		me["sh"] = ceili(st["hp"] * 0.1 * G.pk("mist"))
+	if G.pk("dawnlight"):
+		me["hp"] = mini(me["max"], me["hp"] + ceili(st["hp"] * 0.06 * G.pk("dawnlight")))
+	if G.pk("nightshade"):
+		f["pz"] = maxi(int(f.get("pz", 0)), G.pk("nightshade"))
 	var fo := {"hp": f["hp"], "max": f["hp"]}
 	var tm: float = (1 - 0.04 * G.pk("scales")) * (0.88 if G.pk("orochi") else 1.0)
 	var turn := [0]
@@ -2296,7 +2324,7 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 	if is_me:
 		d = maxi(1, roundi(st["atk"] * (0.85 + randf() * 0.3) - f["def"] * (1 - minf(0.8, st["pierce"])) * 0.5))
 		if randf() < st["crit"]:
-			d = roundi(d * 1.8)
+			d = roundi(d * (1.8 + 0.2 * pk.call("spark")))
 			crit = true
 		if pk.call("draw") and turn[0] == 0:
 			d *= 3 if pk.call("thunderdraw") else 2
@@ -2310,7 +2338,7 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 			me["rage"] = 0
 			tag += " Thunder Drum!"
 		if pk.call("thun") and randf() < 0.12 * pk.call("thun") + (0.1 if pk.call("tempest") else 0.0):
-			var l := roundi(st["atk"] * 0.5)
+			var l := roundi(st["atk"] * 0.5 * (1 + 0.25 * pk.call("storm")))
 			d += l
 			tag += " Lightning!"
 			if pk.call("maelstrom"):
@@ -2319,6 +2347,12 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 			d = roundi(d * (1 + 0.1 * pk.call("blaze")))
 		if pk.call("quake"):
 			d += roundi(st["def"] * 0.15 * pk.call("quake"))
+		if pk.call("rotting") and int(f.get("pz", 0)) > 0:
+			d = roundi(d * (1 + 0.04 * pk.call("rotting") * int(f["pz"])))
+		if pk.call("landslide") and me["stone"] > 0:
+			d = roundi(d * (1 + 0.03 * pk.call("landslide") * me["stone"]))
+		if pk.call("valour") and f["b"]:
+			d = roundi(d * (1 + 0.12 * pk.call("valour")))
 		if me["gust"]:
 			d = roundi(d * 1.4)
 			me["gust"] = 0
@@ -2380,6 +2414,12 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 			note.call(f["n"] + " stumbles and misses!")
 			await nap(500)
 			return
+		if pk.call("smoke") and int(f.get("bn", 0)) > 0 and randf() < 0.08 * pk.call("smoke"):
+			_anim_fig(stage.figf, "stum")
+			FX.num(stage.ff, "Miss", Color.WHITE)
+			note.call("%s swings blind through the smoke and misses." % f["n"])
+			await nap(500)
+			return
 		if G.rt_l("soh") > 0 and randf() < G.rt_v("soh"):
 			stage.vm.play("block")
 			FX.num(stage.fm, "Blocked", Color("#bfefff"))
@@ -2396,6 +2436,8 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 					me["hp"] = mini(me["max"], me["hp"] + ceili(l * 0.5))
 			if pk.call("cyclone"):
 				me["gust"] = 1
+			if pk.call("tailwind") and me["hp"] < me["max"]:
+				me["hp"] = mini(me["max"], me["hp"] + ceili(me["max"] * 0.04 * pk.call("tailwind")))
 			_anim_fig(stage.figm, "dodge")
 			stage.vm.play("block")
 			FX.num(stage.fm, "Dodged", Color("#bfefff"))
@@ -2414,6 +2456,8 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 			crit = true
 		if int(f.get("pz", 0)) > 0 and pk.call("miasma"):
 			d = maxi(1, roundi(d * (1 - 0.06 * pk.call("miasma"))))
+		if pk.call("coil") and me["hp"] < me["max"] * 0.5:
+			d = maxi(1, roundi(d * (1 - 0.06 * pk.call("coil"))))
 		if me["pg"] < pk.call("boulder"):
 			me["pg"] += 1
 			d = 0
@@ -2423,6 +2467,9 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 			me["sh"] -= ab
 			d -= ab
 			tag += " The water shield takes %d." % ab
+			if me["sh"] <= 0 and pk.call("ripple"):
+				f["stun"] = 1
+				tag += " The shield breaks in a ripple that knocks them off balance!"
 		if pk.call("stone"):
 			me["stone"] = mini(5, me["stone"] + (2 if pk.call("mountain") else 1))
 	# the strike
@@ -2456,6 +2503,12 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 		fo["hp"] = maxi(0, fo["hp"] - maxi(1, roundi(st["atk"] / 2.0)))
 	if is_me and st["leech"]:
 		me["hp"] = mini(me["max"], me["hp"] + ceili(d * st["leech"]))
+	if is_me and crit and pk.call("flare"):
+		me["hp"] = mini(me["max"], me["hp"] + ceili(me["max"] * 0.03 * pk.call("flare")))
+	if not is_me and pk.call("molt") and not me["molt"] and me["hp"] > 0 and me["hp"] < me["max"] * 0.3:
+		me["molt"] = 1
+		me["hp"] = mini(me["max"], me["hp"] + ceili(me["max"] * 0.15 * pk.call("molt")))
+		tag += " You shed your skin and heal!"
 	if is_me and fo["hp"] > 0 and G.rt_l("wak") > 0:
 		var w := maxi(1, roundi(st["atk"] * G.rt_v("wak") * (1 + minf(0.1, 0.005 * G.S["wins"]))))
 		fo["hp"] = maxi(0, fo["hp"] - w)
@@ -2478,6 +2531,10 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 		if pk.call("under") and not int(f.get("stun", 0)) and randf() < 0.15 * pk.call("under"):
 			f["stun"] = 1
 			tag += " Undertow!"
+			if pk.call("current"):
+				var cw := maxi(1, roundi(st["atk"] * 0.3 * pk.call("current")))
+				fo["hp"] = maxi(0, fo["hp"] - cw)
+				tag += " The current strikes for %d." % cw
 		if pk.call("gale") and randf() < 0.15 * pk.call("gale") * (2 if pk.call("cyclone") else 1):
 			var gl := maxi(1, roundi(d * 0.5))
 			if f["b"]:
@@ -3513,7 +3570,7 @@ func _tiles_kago(v: VBoxContainer, iw: float) -> void:
 			items.append({"k": k, "lit": have, "c1": gc.lightened(0.12), "c2": gc.darkened(0.12), "kj": GOD_KJ.get(g, ""), "n": P["n"],
 				"sub": gd["n"], "sc": gc, "info": info})
 	_tile_sub(v, iw, "%d of %d found. Every god offers a few blessings on the climb." % [n, D.PK.size()])
-	_tile_grid(v, iw, 4, items, "No kago found yet. Tap a stone to see whose blessing it is.")
+	_tile_grid(v, iw, 6, items, "No kago found yet. Tap a stone to see whose blessing it is.")
 
 ## The five elements: one mastered for each clear at a higher ascension, lit in its own colour.
 func _tiles_godai(v: VBoxContainer, iw: float) -> void:

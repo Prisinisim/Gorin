@@ -97,6 +97,44 @@ func run(main) -> void:
 	await wait(0.2)
 	print("TOP dojo ", m.scroll.scroll_vertical, " tap ", G.tap_gold(), " next ", G.tap_at(int(G.S["tl"]) + 1))
 	await shot("dojo")
+	# the Clicker Heroes style dojo: buy 10 levels of the first two students and check the price and income
+	var dg0: float = G.S["gold"]
+	G.S["gold"] = 5000.0
+	var dc10: float = G.dcost(0, 10)
+	var dwant10: float = ceilf(15.0 * (pow(1.07, 10) - 1) / 0.07)
+	if absf(dc10 - dwant10) > 1.0: errs.append("dojo x10 price %s, want %s" % [dc10, dwant10])
+	m._dj_buy = 10
+	m.ui()
+	await wait(0.2)
+	var djb0 = m.app.find_child("dj_0", true, false)
+	if djb0 == null: errs.append("no dojo hire button")
+	else: djb0.pressed.emit()
+	await wait(0.2)
+	if G.djn(0) != 10: errs.append("dojo buy x10 gave %d" % G.djn(0))
+	var djb1 = m.app.find_child("dj_1", true, false)
+	if djb1 == null: errs.append("second student did not appear")
+	else: djb1.pressed.emit()
+	await wait(0.2)
+	var dwg: float = 0.06 * 10 * 2 + 0.264 * 10 * 2
+	print("DOJO levels ", G.S["dj"], " gps ", G.gps(), " base ", dwg, " dmul10 ", G.dmul(10), " dmul200 ", G.dmul(200), " next ", G.dnext(176), " ", G.dnext(200))
+	if G.dmul(10) != 2.0 or G.dmul(200) != 1024.0 or G.dnext(176) != 200 or G.dnext(200) != 225: errs.append("dojo milestones wrong")
+	m.scroll.scroll_vertical = 600
+	await wait(0.2)
+	await shot("dojo_students")
+	# devotion: three kago from one god outweigh three from three gods
+	var pk0: Dictionary = G.S["pk"].duplicate()
+	G.S["pk"] = {"edge": 1, "draw": 1, "breaker": 1}
+	var dv3: float = G.devotion()
+	G.S["pk"] = {"edge": 1, "thun": 1, "wind": 1}
+	var dv1: float = G.devotion()
+	G.S["pk"] = pk0
+	print("DEVOTION one god ", dv3, " three gods ", dv1)
+	if not (dv3 > 0.1 and dv1 == 0.0): errs.append("devotion wrong %s %s" % [dv3, dv1])
+	m._dj_buy = 1
+	G.S["dj"] = []
+	G.S["gold"] = dg0
+	m.ui()
+	await wait(0.1)
 	press("Train")
 	print("TAP gold ", G.S["gold"])
 	m.tab = "s"; G.S["gold"] = 50000.0; m.ui()

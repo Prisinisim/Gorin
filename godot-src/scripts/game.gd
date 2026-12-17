@@ -20,6 +20,9 @@ func shuffled(a: Array) -> Array:
 
 func fmt(n) -> String:
 	var v := floorf(float(n))
+	for u in [[1e15, "Qa"], [1e12, "T"], [1e9, "B"]]:
+		if v >= u[0]:
+			return ("%.1f" % (v / u[0])) + u[1]
 	if v >= 1e6:
 		return "%.1fM" % (v / 1e6)
 	if v >= 1e4:
@@ -369,6 +372,17 @@ func ring(i: int) -> int:
 	return 1 if int(M.get("godai", 0)) > i else 0
 
 ## How many kago this run carries from one god (a legendary counts for both its gods).
+## Devotion: carrying several kago from one god makes you stronger, so a run built on one or two gods
+## beats one of each. Bonus to attack and health by how many of a god's kago you carry.
+func dev_of(n: int) -> float:
+	return D.DEV[mini(n, D.DEV.size() - 1)]
+
+func devotion() -> float:
+	var t := 0.0
+	for g in D.GOD:
+		t += dev_of(god_n(g))
+	return t
+
 func god_n(g: String) -> int:
 	if S == null:
 		return 0
@@ -407,19 +421,40 @@ func fr(f: Dictionary) -> int:
 
 func gold_mult() -> float:
 	var c: Dictionary = D.CL[S["cls"]]
-	return (c["gold"] + c.get("gpl", 0.0) * (S["lvl"] - 1)) * (1 + 0.1 * pk("fortune") + 0.1 * lg("gold") + 0.25 * pk("windfall")) * (1 + ab_s("gold")) * (1 - 0.15 * cu("gold")) * (1 + 0.1 * ring(4))
+	return (c["gold"] + c.get("gpl", 0.0) * (S["lvl"] - 1)) * (1 + 0.1 * pk("fortune") + 0.05 * pk("harvest") + 0.1 * lg("gold") + 0.25 * pk("windfall")) * (1 + ab_s("gold")) * (1 - 0.15 * cu("gold")) * (1 + 0.1 * ring(4))
 
+## Income multiplier for a student at level n: x2 at each MS milestone, then x4 every 25 levels from 200
+## (x10 at each thousand), as heroes level in Clicker Heroes.
 func dmul(n: int) -> float:
-	var k := 0
+	var x := 1.0
 	for m in D.MS:
 		if n >= m:
-			k += 1
-	return pow(1.5, k)
+			x *= 2.0
+	var l := 200
+	while l <= mini(n, 4100):
+		x *= 10.0 if l % 1000 == 0 else 4.0
+		l += 25
+	return x
+
+## The next level at which a student's income jumps, or -1.
+func dnext(n: int) -> int:
+	for m in D.MS:
+		if m > n:
+			return m
+	return 200 + 25 * maxi(0, ceili((n + 1 - 200) / 25.0)) if n < 4100 else -1
+
+func djn(i: int) -> int:
+	return int(S["dj"][i]) if i < S["dj"].size() else 0
+
+func dj_add(i: int, k: int) -> void:
+	while S["dj"].size() < D.DB.size():
+		S["dj"].append(0)
+	S["dj"][i] = int(S["dj"][i]) + k
 
 func gps() -> float:
 	var t := 0.0
 	for i in D.DB.size():
-		var n := int(S["dj"][i])
+		var n := djn(i)
 		t += D.DB[i][2] * n * dmul(n)
 	return t * D.CL[S["cls"]].get("idle", 1.0) * (1 + 0.1 * lg("idle") + 0.15 * pk("dojo") + 0.5 * pk("garrison"))
 
@@ -430,8 +465,17 @@ func tap_at(tl: int) -> float:
 func tap_gold() -> float:
 	return tap_at(int(S["tl"]))
 
-func dcost(i: int) -> int:
-	return roundi(D.DB[i][1] * pow(1.18, int(S["dj"][i])))
+## Price of the next k levels of student i: each level costs 7% more than the one before.
+func dcost(i: int, k := 1) -> float:
+	var c: float = D.DB[i][1] * pow(D.DGROW, djn(i))
+	return ceilf(c * (pow(D.DGROW, k) - 1.0) / (D.DGROW - 1.0)) if k > 1 else ceilf(c)
+
+## How many levels of student i the gold you hold buys right now.
+func dmax(i: int) -> int:
+	var c: float = D.DB[i][1] * pow(D.DGROW, djn(i))
+	if S["gold"] < c:
+		return 0
+	return int(floor(log(S["gold"] * (D.DGROW - 1.0) / c + 1.0) / log(D.DGROW)))
 
 func tcost() -> int:
 	return roundi(30 * pow(1.5, int(S["tl"])))
@@ -440,16 +484,16 @@ func lockd(i: int) -> bool:
 	return S["st"] < D.CH[i]["u"]
 
 func cprice(i: int) -> int:
-	return roundi(D.CH[i]["p"] * (1 + 0.1 * S["st"]) * (1.25 if S["asc"] >= 6 else 1.0))
+	return roundi(D.CH[i]["p"] * (1 + 0.1 * S["st"]) * (1.25 if S["asc"] >= 6 else 1.0) * (1 - 0.06 * pk("tithe")))
 
 func hcost() -> int:
-	return roundi((10 + 5.7 * S["st"]) * 1.2)
+	return roundi((10 + 5.7 * S["st"]) * 1.2 * (1 - 0.15 * pk("bale")))
 
 func rg(f: Dictionary) -> int:
 	return roundi((11 + 4 * f["z"]) * f["rm"] * gold_mult())
 
 func rx(f: Dictionary) -> int:
-	return roundi((12 + 5 * f["z"]) * f["rm"] * (1 + 0.2 * pk("scholar")) * (1 + ab_s("wis")))
+	return roundi((12 + 5 * f["z"]) * f["rm"] * (1 + 0.2 * pk("scholar") + 0.12 * pk("harvest")) * (1 + ab_s("wis")))
 
 func ab_val(k: String, r: int) -> float:
 	match k:
@@ -504,18 +548,21 @@ func stats() -> Dictionary:
 	var hp: float = 60 + 10 * L + c["ph"] * L + gs("h")
 	var atk: float = 6 + 1.6 * L + c["pa"] * L + gs("v")
 	var df: float = 2 + 0.7 * L + gs("d")
-	hp *= c["hp"] * (1 + 0.1 * pk("vigor") + 0.05 * lg("hp") + 0.25 * pk("maelstrom") + 0.1 * ring(0) + 0.05 * ring(4))
-	atk *= c["atk"] * (1 + 0.08 * pk("edge") + 0.05 * lg("dmg") + 0.1 * pk("garrison") + 0.1 * ring(2) + 0.05 * ring(4))
-	df *= c["def"] * (1 + 0.08 * pk("skin"))
+	var dv := 1 + devotion()
+	hp *= dv
+	atk *= dv
+	hp *= c["hp"] * (1 + 0.1 * pk("vigor") + 0.05 * pk("hearth") + 0.04 * pk("bedrock") + 0.05 * lg("hp") + 0.25 * pk("maelstrom") + 0.1 * ring(0) + 0.05 * ring(4))
+	atk *= c["atk"] * (1 + 0.08 * pk("edge") + 0.06 * pk("swallow") + 0.05 * pk("hearth") + 0.05 * lg("dmg") + 0.1 * pk("garrison") + 0.1 * ring(2) + 0.05 * ring(4))
+	df *= c["def"] * (1 + 0.08 * pk("skin") + 0.06 * pk("discipline") + 0.06 * pk("bedrock"))
 	var crit: float = c["crit"] + 0.1 * pk("eagle")
 	var leech: float = 0.1 * pk("blood") * (2 if pk("radiance") else 1)
-	var pierce: float = 0.06 * pk("breaker")
+	var pierce: float = 0.06 * pk("breaker") + 0.03 * pk("discipline")
 	crit += ab_s("crit")
 	if cu("crit"):
 		crit *= 0.5
 	leech += ab_s("leech") + 0.03 * ring(1)
 	pierce += ab_s("pierce")
-	return {"hp": roundi(hp), "atk": roundi(atk), "def": roundi(df), "crit": crit, "leech": leech, "pierce": pierce, "dodge": minf(0.35, ab_s("dodge") + 0.04 * ring(3))}
+	return {"hp": roundi(hp), "atk": roundi(atk), "def": roundi(df), "crit": crit, "leech": leech, "pierce": pierce, "dodge": minf(0.35, ab_s("dodge") + 0.04 * ring(3) + 0.02 * pk("swallow") + 0.03 * pk("shade"))}
 
 # ---------- items ----------
 var _idc := 0
@@ -933,7 +980,8 @@ func _offers() -> Array:
 		g += 1
 		var bag := []
 		for x in av:
-			var w: int = 1 + (2 if _have_god(D.PK[x]["g"]) else 0) + (1 if pk(x) else 0)
+			# the gods you already follow come back far more often, the deeper you go the more
+			var w: int = 1 + 3 * god_n(D.PK[x]["g"]) + (2 if pk(x) else 0)
 			for i in w:
 				bag.append(x)
 		if bag.is_empty():
@@ -962,7 +1010,7 @@ func ev_g() -> int:
 	return roundi((11 + 5.7 * S["st"]) * gold_mult())
 
 func ev_x() -> int:
-	return roundi((12 + 7 * S["st"]) * (1 + 0.2 * pk("scholar")) * (1 + ab_s("wis")))
+	return roundi((12 + 7 * S["st"]) * (1 + 0.2 * pk("scholar") + 0.12 * pk("harvest")) * (1 + ab_s("wis")))
 
 func add_xp(x: int) -> String:
 	S["xp"] += x
@@ -1116,7 +1164,7 @@ func new_run(name: String, g: String, cls: String, lk: Dictionary, lp: Array = [
 	S = {"name": name, "g": g, "cls": cls, "lk": lk, "lvl": 1, "xp": 0, "gold": float(70 + 100 * lg("start")), "st": 1,
 		"w": {"id": "s1", "s": "w", "n": "Bamboo Sword", "r": 0, "v": 3, "ab": [], "l": 1, "q": 100},
 		"a": {"id": "s2", "s": "a", "n": "Cloth Robe", "r": 0, "d": 1, "h": 6, "ab": [], "l": 1, "q": 100},
-		"inv": [], "pk": {}, "pend": 0, "hp": 0, "rest": 1, "asc": M["asc"], "wins": 0, "losses": 0, "dj": [0, 0, 0, 0, 0], "tl": 0,
+		"inv": [], "pk": {}, "pend": 0, "hp": 0, "rest": 1, "asc": M["asc"], "wins": 0, "losses": 0, "dj": [], "tl": 0,
 		"ts": Time.get_unix_time_from_system(), "riv": null, "ev": "", "inf": "", "off": null, "lp": lp.duplicate(),
 		"cu": {} if daily or not curses_open() else M["cu"].duplicate(), "daily": today() if daily else ""}
 	if daily:
@@ -1124,8 +1172,10 @@ func new_run(name: String, g: String, cls: String, lk: Dictionary, lp: Array = [
 	else:
 		# dojo training carries over between runs at the same ascension
 		var dj = M.get("dojo")
-		if dj is Dictionary and int(dj.get("asc", -1)) == int(S["asc"]) and dj.get("dj") is Array and dj["dj"].size() == 5:
+		if dj is Dictionary and int(dj.get("asc", -1)) == int(S["asc"]) and dj.get("dj") is Array and dj["dj"].size() <= D.DB.size():
 			S["dj"] = dj["dj"].duplicate()
+			while S["dj"].size() < D.DB.size():
+				S["dj"].append(0)
 			S["tl"] = int(dj.get("tl", 0))
 	for k in lp:
 		S["pk"][k] = 1
