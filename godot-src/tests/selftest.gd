@@ -188,10 +188,7 @@ func run(main) -> void:
 		await wait(0.3)
 		await shot("chest_closed")
 		# a phone tap: the browser sends a touch and then a copied mouse click at the same spot
-		var stg: Control = null
-		for c in m.app.find_children("*", "Control", true, false):
-			if c.mouse_filter == Control.MOUSE_FILTER_STOP and c.custom_minimum_size.y == 230:
-				stg = c
+		var stg: Control = m.app.find_child("chest_stage", true, false)
 		var gp: Vector2 = m.get_viewport().get_final_transform() * (stg.get_global_rect().get_center())
 		# let go of anything an earlier test left pressed
 		var r0 := InputEventMouseButton.new(); r0.pressed = false; r0.button_index = MOUSE_BUTTON_LEFT; r0.position = Vector2(5, 5); r0.global_position = Vector2(5, 5)
@@ -209,7 +206,9 @@ func run(main) -> void:
 		Input.parse_input_event(me2)
 		var te2 := InputEventScreenTouch.new(); te2.pressed = false; te2.position = gp
 		Input.parse_input_event(te2)
-		await wait(1.0)
+		await wait(0.55)
+		await shot("chest_corners")
+		await wait(0.45)
 		print("CHEST tapped ", m.chest_tapped, " not skipped ", m._qk > 0.0)
 		if not m.chest_tapped or m._qk <= 0.0:
 			errs.append("phone tap skipped the chest reels")
@@ -542,11 +541,25 @@ func endgame() -> void:
 	await wait(0.3)
 	await shot("collections_kago")
 	# kago combinations: found ones lit, the rest grey stones
-	m.menu("combos", 1)
-	await wait(0.4)
-	await shot("menu_combos")
-	if m.get_node("menu").find_children("slab_*", "", true, false).size() != D.LEGD.size():
-		errs.append("combinations page is missing slabs")
+	m.menu("main")
+	await wait(0.6)
+	for pg in ["combos", "ach", "kago", "godai"]:
+		var lk = m.get_node("menu").find_child("link_" + pg, true, false)
+		if lk == null:
+			errs.append("no link to " + pg)
+			continue
+		lk.pressed.emit()
+		await wait(0.6)
+		await shot("tiles_" + pg)
+		var want: int = {"combos": D.LEGD.size(), "ach": D.ACH.size(), "kago": D.PK.size(), "godai": D.GODAI.size()}[pg]
+		if m.get_node("tiles").find_children("slab_*", "", true, false).size() != want:
+			errs.append(pg + " pop-up is missing slabs")
+		m.get_node("tiles").find_child("x", true, false).pressed.emit()
+		await wait(0.2)
+		if m.get_node_or_null("tiles") != null:
+			errs.append("red button did not close " + pg)
+	m.get_node("menu").queue_free()
+	await wait(0.1)
 	# menus
 	for pg in ["intro", "howto", "saves", "backup"]:
 		m.menu(pg)

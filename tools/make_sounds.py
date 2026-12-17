@@ -367,23 +367,25 @@ def effects():
         mix_into(x, pluck(hz(m), 1.8, 0.35), 0.05 + 0.14 * k, 0.45, wrap=False)
     write_wav("level", lowpass(fade_out(x, 0.5), 2800), 0.7)
 
-    # picking a kago: a soft splash into a stone basin, a few droplets falling back, then a clear
-    # singing bowl and a high koto note ringing over the water (he wanted water, not wind)
-    sec = 2.6
+    # picking a kago: a soft splash into a stone basin and a few low droplets, then a warm low koto
+    # chord and a breath of bamboo flute rising to the home note. No bowl or high notes: he heard the
+    # old one as too bell like, and wanted it calm but still satisfying to collect.
+    sec = 2.4
     n = int(sec * SR)
     x = np.zeros(n)
-    m = int(0.45 * SR)
-    tt = t_of(0.45)
-    body = highpass(lowpass(rng.normal(0, 1, m), 2400), 350)
-    body *= np.minimum(1, tt / 0.006) * np.exp(-tt / 0.07)      # quick start, fast fade: a splash, not a breeze
-    fizz = highpass(lowpass(rng.normal(0, 1, m), 6000), 2500) * np.exp(-tt / 0.03) * 0.25
-    gulp = np.sin(2 * np.pi * np.cumsum(180 * (1 + 0.8 * (1 - np.exp(-tt / 0.04)))) / SR) * np.exp(-tt / 0.05) * 0.5
-    mix_into(x, body + fizz + gulp, 0.0, 0.55, wrap=False)
-    for at, note, g in ((0.09, 79, 0.5), (0.17, 86, 0.35), (0.26, 74, 0.4), (0.38, 81, 0.25), (0.55, 86, 0.18)):
+    m = int(0.5 * SR)
+    tt = t_of(0.5)
+    body = highpass(lowpass(rng.normal(0, 1, m), 1400), 220)
+    body *= np.minimum(1, tt / 0.012) * np.exp(-tt / 0.09)      # a soft splash, rounded at the start
+    gulp = np.sin(2 * np.pi * np.cumsum(130 * (1 + 0.7 * (1 - np.exp(-tt / 0.05)))) / SR) * np.exp(-tt / 0.07) * 0.6
+    mix_into(x, body + gulp, 0.0, 0.5, wrap=False)
+    for at, note, g in ((0.10, 67, 0.35), (0.21, 62, 0.3), (0.34, 69, 0.22)):
         mix_into(x, drop(hz(note), 0.25), at, g, wrap=False)
-    mix_into(x, rin(hz(74), 2.0, d=1.1, soft=0.5), 0.22, 0.38, wrap=False)
-    mix_into(x, pluck(hz(81), 1.6, 0.4), 0.42, 0.3, wrap=False)
-    write_wav("kago", lowpass(fade_out(x, 0.6), 4200), 0.7)
+    for k, mm in enumerate([50, 57, 62]):
+        mix_into(x, pluck(hz(mm), 1.9, 0.22), 0.16 + 0.07 * k, 0.42, wrap=False)
+    fl = flute([(69, 0.5), (74, 2.0)], 120, vib=4.0)
+    mix_into(x, lowpass(fl, 2200) * 0.32, 0.34, wrap=False)
+    write_wav("kago", lowpass(fade_out(x, 0.7), 2600), 0.7)
 
     # starting a run: two quick gusts of wind, like a door to the mountain swinging open (his idea:
     # "a double tap kind of wind"), a soft drum under the second, then a bowl and a rising koto call

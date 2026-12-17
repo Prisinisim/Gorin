@@ -1699,7 +1699,7 @@ func kago_popup(offer: Array, on_pick: Callable, title := "The gods offer a bles
 			if not down or picked[0] or ov.modulate.a < 0.99:
 				return
 			picked[0] = true
-			A.play("kago", 1.1, -3.0)
+			A.play("kago", 1.0, -2.0)
 			FX.flash(pn, Color(1, 0.95, 0.8, 0.8), 0.35)
 			FX.burst(pn, gc.lightened(0.3), 24)
 			var tc := ov.create_tween()
@@ -1827,15 +1827,18 @@ func open_chest(ci: int, got: Array, done: Callable, n := 1) -> void:
 	for g in got:
 		best = maxi(best, g["r"])
 	var colr := hex(D.RC[best])
-	var show: Array = got if n == 1 else _best_first(got).slice(0, 5)
+	var show: Array = got if n == 1 else _best_first(got).slice(0, 4)
 	_qk = 1.0
 	chest_tapped = false
 	clear(true)
 	lbl(app, c["n"] if n == 1 else "%d × %s" % [n, c["n"]], "H1")
 	var box_style := UITheme.card_style(Color("#1d0b09"), UITheme.RIM)
 	var v := card(null, box_style)
+	# a square stage: the chest glows in the middle, and its four prizes wait in the four corners,
+	# each in its own square
 	var stg := Control.new()
-	stg.custom_minimum_size = Vector2(0, 230)
+	stg.custom_minimum_size = Vector2(0, 360)
+	stg.name = "chest_stage"
 	stg.clip_contents = true
 	stg.mouse_filter = Control.MOUSE_FILTER_STOP
 	stg.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -1843,8 +1846,8 @@ func open_chest(ci: int, got: Array, done: Callable, n := 1) -> void:
 	var aura := TextureRect.new()
 	aura.texture = FX.glow_texture(colr)
 	aura.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	aura.size = Vector2(280, 280)
-	aura.modulate.a = 0.25
+	aura.size = Vector2(320, 320)
+	aura.modulate.a = 0.55
 	aura.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stg.add_child(aura)
 	var rays := TextureRect.new()
@@ -1862,28 +1865,6 @@ func open_chest(ci: int, got: Array, done: Callable, n := 1) -> void:
 	ch.pivot_offset = Vector2(95, 120)
 	ch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stg.add_child(ch)
-	var place := func():
-		var cx := stg.size.x / 2
-		ch.position = Vector2(cx - 95, 52)
-		aura.position = Vector2(cx - 140, 140 - 140)
-		rays.position = Vector2(cx - 230, 130 - 230)
-	stg.resized.connect(place)
-	place.call()
-	var stl := lbl(v, "Tap the chest to open it" if n == 1 else "Tap to open all %d chests" % n, "Mute", true)
-	stl.add_theme_color_override("font_color", Color("#e8d6b0"))
-	# the slot machine: one reel per item, in a gold frame
-	var frame := PanelContainer.new()
-	var fs := StyleBoxFlat.new()
-	fs.bg_color = Color("#0e0605")
-	fs.border_color = Color("#c9a227")
-	fs.set_border_width_all(3)
-	fs.set_corner_radius_all(10)
-	fs.set_content_margin_all(6)
-	frame.add_theme_stylebox_override("panel", fs)
-	v.add_child(frame)
-	var reels := HBoxContainer.new()
-	reels.add_theme_constant_override("separation", 5)
-	frame.add_child(reels)
 	var pool := []
 	for x in D.POOL:
 		pool.append([x["n"], hex(D.RC[x["r"]])])
@@ -1891,21 +1872,46 @@ func open_chest(ci: int, got: Array, done: Callable, n := 1) -> void:
 	for i in show.size():
 		var s := StyleBoxFlat.new()
 		s.bg_color = Color("#2b1712")
-		s.border_color = Color("#6b4a2a")
+		s.border_color = Color("#c9a227")
 		s.set_border_width_all(2)
-		s.set_corner_radius_all(6)
-		s.set_content_margin_all(3)
+		s.set_corner_radius_all(8)
+		s.set_content_margin_all(4)
+		s.shadow_color = Color(0, 0, 0, 0.5)
+		s.shadow_size = 6
 		var pnl := PanelContainer.new()
 		pnl.add_theme_stylebox_override("panel", s)
-		pnl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pnl.custom_minimum_size = Vector2(0, 108)
+		pnl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pnl.visible = false
 		var rv := FX.Reel.new()
 		rv.pool = pool
-		rv.fsz = 15 if show.size() <= 4 else 13
-		rv.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		rv.fsz = 13
 		pnl.add_child(rv)
-		reels.add_child(pnl)
-		rl.append({"p": pnl, "rv": rv, "s": s})
+		stg.add_child(pnl)
+		rl.append({"p": pnl, "rv": rv, "s": s, "out": false})
+	var mid := [Vector2.ZERO]
+	var place := func():
+		var W := stg.size.x
+		var H := minf(W, 520.0)
+		stg.custom_minimum_size.y = H
+		var cx := W / 2
+		var cy := H / 2
+		mid[0] = Vector2(cx, cy)
+		ch.position = Vector2(cx - 95, cy - 88)
+		aura.position = Vector2(cx - 160, cy - 160)
+		rays.position = Vector2(cx - 230, cy - 230)
+		var sq := floorf(minf(W, H) * 0.31)
+		for i in rl.size():
+			var pn: Control = rl[i]["p"]
+			pn.size = Vector2(sq, sq)
+			pn.pivot_offset = pn.size / 2
+			var home := Vector2(6 if i % 2 == 0 else W - sq - 6, 6 if i < 2 else H - sq - 6)
+			pn.set_meta("home", home)
+			if rl[i]["out"]:
+				pn.position = home
+	stg.resized.connect(place)
+	place.call()
+	var stl := lbl(v, "Tap the chest to open it" if n == 1 else "Tap to open all %d chests" % n, "Mute", true)
+	stl.add_theme_color_override("font_color", Color("#e8d6b0"))
 	var res := HFlowContainer.new()
 	res.alignment = FlowContainer.ALIGNMENT_CENTER
 	res.add_theme_constant_override("h_separation", 8)
@@ -1918,6 +1924,9 @@ func open_chest(ci: int, got: Array, done: Callable, n := 1) -> void:
 	var pulse := ch.create_tween().set_loops()
 	pulse.tween_property(ch, "scale", Vector2(1.05, 1.05), 0.5).set_trans(Tween.TRANS_SINE)
 	pulse.tween_property(ch, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_SINE)
+	var breathe := aura.create_tween().set_loops()
+	breathe.tween_property(aura, "modulate:a", 0.85, 0.9).set_trans(Tween.TRANS_SINE)
+	breathe.tween_property(aura, "modulate:a", 0.5, 0.9).set_trans(Tween.TRANS_SINE)
 	# a phone tap arrives twice (a touch and a copied mouse click), so a second tap only counts
 	# as "stop the reels" once the first one is well past
 	var tap_at := [0]
@@ -1935,8 +1944,9 @@ func open_chest(ci: int, got: Array, done: Callable, n := 1) -> void:
 		if not is_instance_valid(ch):
 			return
 	pulse.kill()
+	breathe.kill()
 	sk.visible = true
-	stl.text = "Tap again to stop the reels"
+	stl.text = "Tap again to spin them faster"
 	# a quick rattle, then the lid flies open
 	var sh := ch.create_tween()
 	for i in 3:
@@ -1951,7 +1961,7 @@ func open_chest(ci: int, got: Array, done: Callable, n := 1) -> void:
 	var lt := ch.create_tween()
 	lt.tween_method(ch.set_lid, 0.0, 1.0, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	lt.parallel().tween_method(ch.set_glow, 0.0, 1.0, 0.5)
-	aura.create_tween().tween_property(aura, "modulate:a", 0.6, 0.5)
+	aura.create_tween().tween_property(aura, "modulate:a", 0.75, 0.5)
 	rays.create_tween().tween_property(rays, "modulate:a", 0.8, 0.5)
 	var spin := rays.create_tween().set_loops()
 	spin.tween_property(rays, "rotation", TAU, 7.0).from(0.0)
@@ -1960,6 +1970,27 @@ func open_chest(ci: int, got: Array, done: Callable, n := 1) -> void:
 	if best >= 4:
 		FX.burst(stg, Color("#ffd166"), 24)
 	A.play("open")
+	for i in rl.size():
+		var r: Dictionary = rl[i]
+		var pn: Control = r["p"]
+		var home: Vector2 = pn.get_meta("home")
+		r["out"] = true
+		pn.visible = true
+		if _qk <= 0.0:
+			pn.position = home
+			continue
+		pn.position = mid[0] - pn.size / 2
+		pn.scale = Vector2(0.2, 0.2)
+		var ot := pn.create_tween().set_parallel()
+		ot.tween_property(pn, "position", home, 0.38).set_delay(0.07 * i).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		ot.tween_property(pn, "scale", Vector2.ONE, 0.38).set_delay(0.07 * i).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# a moment with a question mark over each, then they spin
+	await _sl(800)
+	if not is_instance_valid(v):
+		return
+	for r in rl:
+		r["p"].position = r["p"].get_meta("home")
+		r["p"].scale = Vector2.ONE
 	var left := [rl.size()]
 	for i in rl.size():
 		var g: Dictionary = show[i]
@@ -2954,7 +2985,6 @@ func menu(page := "main", arg := 0) -> void:
 		"howto": _menu_howto(box, arg)
 		"saves": _menu_saves(box, close)
 		"backup": _menu_backup(box, close, w)
-		"combos": _menu_combos(box, w)
 		_: _menu_main(box, close)
 	var row := hrow(box, 10)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -2980,9 +3010,6 @@ func menu(page := "main", arg := 0) -> void:
 				shut = "Done"
 		"saves", "backup":
 			alts.append(btn(row, "Back", func(): menu("main"), "AltButton"))
-		"combos":
-			if arg == 0:
-				alts.append(btn(row, "Back", func(): menu("main"), "AltButton"))
 		_:
 			alts.append(btn(row, "Credits", func(): menu("credits"), "AltButton"))
 	for ab in alts:
@@ -3150,7 +3177,6 @@ func _menu_main(box: VBoxContainer, close: Callable) -> void:
 	sect(gc, "Game", "遊", "Save slot %d. Your progress saves by itself." % (G.slot + 1))
 	_menu_unlocks(gc)
 	var gf := flow(gc)
-	btn(gf, "Kago combinations", func(): menu("combos"), "AltButton").name = "combos"
 	btn(gf, "Achievements and unlocks", func():
 		close.call()
 		collections_screen(), "AltButton", busy).name = "achievements"
@@ -3190,14 +3216,30 @@ func _menu_unlocks(parent: VBoxContainer) -> void:
 	for k in D.LEGD:
 		if cp.has(k):
 			combos += 1
-	var rows := [["Achievements", M["ach"].size(), D.ACH.size(), UITheme.GOLD],
-		["Kago combinations found", combos, D.LEGD.size(), Color("#a3201c")],
-		["Kago found", found - combos, D.PK.size(), UITheme.HP],
-		["Elements mastered", int(M.get("godai", 0)), D.GODAI.size(), Color("#4a6f8a")]]
+	var rows := [["Achievements", M["ach"].size(), D.ACH.size(), UITheme.GOLD, "ach"],
+		["Kago combinations found", combos, D.LEGD.size(), Color("#a3201c"), "combos"],
+		["Kago found", found - combos, D.PK.size(), UITheme.HP, "kago"],
+		["Elements mastered", int(M.get("godai", 0)), D.GODAI.size(), Color("#4a6f8a"), "godai"]]
 	for r in rows:
 		var rw := hrow(parent)
-		var l := lbl(rw, r[0])
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		# each name is a link that pops up its collection as slabs
+		var l := LinkButton.new()
+		l.text = r[0]
+		l.name = "link_" + r[4]
+		l.underline = LinkButton.UNDERLINE_MODE_ALWAYS
+		l.add_theme_font_override("font", UITheme.bold)
+		l.add_theme_font_size_override("font_size", rw.get_theme_font_size("font_size", "Label"))
+		l.add_theme_color_override("font_color", Color("#a3201c"))
+		l.add_theme_color_override("font_hover_color", Color("#d1322b"))
+		l.add_theme_color_override("font_pressed_color", Color("#7d1713"))
+		l.add_theme_color_override("font_focus_color", Color("#a3201c"))
+		l.size_flags_horizontal = Control.SIZE_EXPAND
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var pg: String = r[4]
+		l.pressed.connect(func():
+			A.play("click", 1.0, 0.0, 0.08)
+			tiles(pg))
+		rw.add_child(l)
 		var v := lbl(rw, "%d / %d" % [r[1], r[2]])
 		v.add_theme_font_override("font", UITheme.bold)
 		v.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -3213,6 +3255,170 @@ func _menu_unlocks(parent: VBoxContainer) -> void:
 		rt(parent, mute("Every kago combination is unsealed."))
 	line(parent)
 
+
+## The pop-ups opened from the links under Game in the menu: one collection each, shown as slabs
+## like the kago combinations, with seal, title and kanji at the top.
+const TILE_PAGES := {"combos": ["合", "Kago combinations"], "ach": ["功", "Achievements"], "kago": ["巻", "Kago"], "godai": ["輪", "The five elements"]}
+const GODAI_C := ["#8d6a3f", "#2b8fd0", "#e2531c", "#2fb5a0", "#6f8fd8"]
+
+## A square pop-up over whatever is on screen, for one collection. The red button in its top
+## right corner, or a tap on the dark around it, closes it and leaves what was beneath.
+func tiles(page: String) -> void:
+	var old := get_node_or_null("tiles")
+	if old:
+		old.queue_free()
+		old.name = "tiles_gone"
+	var vs := get_viewport_rect().size
+	var ov := Control.new()
+	ov.name = "tiles"
+	ov.mouse_filter = Control.MOUSE_FILTER_STOP
+	ov.z_index = 70
+	ov.size = vs
+	add_child(ov)
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.01, 0.01, 0.72)
+	dim.size = vs
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	ov.add_child(dim)
+	var shut := func():
+		if is_instance_valid(ov):
+			ov.queue_free()
+			ov.name = "tiles_gone"
+	dim.gui_input.connect(func(e):
+		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
+			shut.call())
+	var w := minf(vs.x - 28, COL_W - 28)
+	var pn := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("#1c1310")
+	sb.border_color = Color("#c9a227")
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(14)
+	sb.shadow_color = Color(0, 0, 0, 0.55)
+	sb.shadow_size = 14
+	pn.add_theme_stylebox_override("panel", sb)
+	pn.custom_minimum_size = Vector2(w, w)
+	ov.add_child(pn)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	pn.add_child(v)
+	# heading: seal and title, with the red close button in the top right corner
+	var hd := hrow(v, 10)
+	var kj := lbl(hd, TILE_PAGES[page][0], "Kanji")
+	kj.add_theme_font_size_override("font_size", 30)
+	kj.add_theme_color_override("font_color", Color("#ffe2a0"))
+	kj.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	kj.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var tl := lbl(hd, TILE_PAGES[page][1], "H1")
+	tl.add_theme_color_override("font_color", Color("#fff1d6"))
+	tl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var x := Button.new()
+	x.name = "x"
+	x.text = "×"
+	x.tooltip_text = "Close"
+	x.custom_minimum_size = Vector2(44, 44)
+	x.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	x.focus_mode = Control.FOCUS_NONE
+	for st in [["normal", "#a3201c"], ["hover", "#c22a22"], ["pressed", "#7d1713"]]:
+		var xs := StyleBoxFlat.new()
+		xs.bg_color = Color(st[1])
+		xs.border_color = Color("#ffe2a0")
+		xs.set_border_width_all(1)
+		xs.set_corner_radius_all(8)
+		x.add_theme_stylebox_override(st[0], xs)
+	x.add_theme_font_override("font", UITheme.bold)
+	x.add_theme_font_size_override("font_size", 28)
+	for c in ["font_color", "font_hover_color", "font_pressed_color"]:
+		x.add_theme_color_override(c, Color.WHITE)
+	x.pressed.connect(func():
+		A.play("click", 1.0, 0.0, 0.08)
+		shut.call())
+	hd.add_child(x)
+	var iw := w - 28
+	match page:
+		"ach": _tiles_ach(v, iw)
+		"kago": _tiles_kago(v, iw)
+		"godai": _tiles_godai(v, iw)
+		_: _tiles_combos(v, iw)
+	for r in pn.find_children("*", "RichTextLabel", true, false):
+		r.clip_contents = false
+	# centre it once its size has settled, shrinking it on a short screen
+	var fit := func():
+		if not is_instance_valid(ov):
+			return
+		var v2 := get_viewport_rect().size
+		ov.size = v2
+		dim.size = v2
+		pn.reset_size()
+		var bs := pn.size
+		var sc := minf(1.0, minf((v2.y - 32) / maxf(bs.y, 1.0), (v2.x - 16) / maxf(bs.x, 1.0)))
+		pn.scale = Vector2(sc, sc)
+		pn.position = Vector2((v2.x - bs.x * sc) / 2, maxf(16, (v2.y - bs.y * sc) / 2))
+	pn.modulate.a = 0.0
+	var last := Vector2(-1, -1)
+	var steady := 0
+	for _f in 30:
+		await get_tree().process_frame
+		if not is_instance_valid(ov):
+			return
+		pn.reset_size()
+		if pn.size.is_equal_approx(last):
+			steady += 1
+			if steady >= 2:
+				break
+		else:
+			steady = 0
+		last = pn.size
+	fit.call()
+	pn.modulate.a = 1.0
+	for _f in 3:
+		await get_tree().process_frame
+		if not is_instance_valid(ov):
+			return
+	fit.call()
+
+## A line under the heading, light on the dark panel.
+func _tile_sub(v: VBoxContainer, iw: float, t: String) -> void:
+	var sub := lbl(v, t, "Mute")
+	sub.add_theme_color_override("font_color", Color("#d8ccb4"))
+	sub.custom_minimum_size.x = iw
+
+## Slabs in a grid with a card under them; tapping a slab shows its words in the card. Each item:
+## {k, lit, c1, c2, kj, n, sub, sc, info}. Opens on the first lit one.
+func _tile_grid(v: VBoxContainer, iw: float, cols: int, items: Array, empty: String, talisman := false) -> void:
+	var gr := GridContainer.new()
+	gr.columns = cols
+	gr.add_theme_constant_override("h_separation", 6 if cols > 3 else 8)
+	gr.add_theme_constant_override("v_separation", 6 if cols > 3 else 8)
+	v.add_child(gr)
+	var dc := card(v)
+	var info := rt(dc, "")
+	info.custom_minimum_size = Vector2(iw - 28, 120 if cols > 3 else 150)
+	var slabs := []
+	var pick := func(i: int):
+		for j in slabs.size():
+			slabs[j].set_picked(j == i)
+		info.text = items[i]["info"]
+	var first := -1
+	for i in items.size():
+		var it: Dictionary = items[i]
+		var sl := ComboSlab.new()
+		sl.compact = cols > 3
+		sl.talisman = talisman
+		sl.setup(it["lit"], it["c1"], it["c2"], it["kj"], it["n"], it["sub"], it["sc"], i)
+		sl.name = "slab_" + it["k"]
+		sl.tapped.connect(func():
+			A.play("click", 1.0, 0.0, 0.08)
+			pick.call(i))
+		gr.add_child(sl)
+		slabs.append(sl)
+		if first < 0 and it["lit"]:
+			first = i
+	if first >= 0:
+		pick.call(first)
+	else:
+		info.text = mute(empty)
 
 ## How rare a kago combination is: open ones are Rare, and the harder the achievement that
 ## unseals one, the rarer it is.
@@ -3239,61 +3445,86 @@ func _combo_text(k: String) -> String:
 
 ## The kago combinations: legendary kago born when two gods' blessings meet. Found ones glow in
 ## both gods' colours; the rest wait as question marks on grey stone.
-func _menu_combos(box: VBoxContainer, w: float) -> void:
-	var kj := lbl(box, "合", "Kanji", true)
-	kj.add_theme_font_size_override("font_size", 56)
-	kj.add_theme_color_override("font_color", Color("#ffe2a0"))
-	var tl := lbl(box, "Kago combinations", "H1", true)
-	tl.add_theme_color_override("font_color", Color("#fff1d6"))
+func _tiles_combos(v: VBoxContainer, iw: float) -> void:
 	var cp: Dictionary = G.M["col"]["pk"]
 	var n := 0
-	for k in D.LEGD:
-		if cp.has(k):
-			n += 1
-	var sub := lbl(box, "%d of %d found. When you carry the right kago from two gods, their blessings can join." % [n, D.LEGD.size()], "Mute", true)
-	sub.add_theme_color_override("font_color", Color("#d8ccb4"))
-	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sub.custom_minimum_size.x = w
-	var gr := GridContainer.new()
-	gr.columns = 3
-	gr.add_theme_constant_override("h_separation", 8)
-	gr.add_theme_constant_override("v_separation", 8)
-	box.add_child(gr)
-	var dc := card(box)
-	var info := rt(dc, "")
-	info.custom_minimum_size = Vector2(w - 28, 150)
-	var slabs := []
-	var pick_slab := func(i: int):
-		var k: String = D.LEGD.keys()[i]
-		for j in slabs.size():
-			slabs[j].set_picked(j == i)
-		if cp.has(k):
-			info.text = _combo_text(k)
-		elif not G.leg_ok(k):
-			info.text = "[b]Undiscovered[/b]\n%s" % mute("Sealed. %s Then carry the right kago from two gods to find it." % D.ACH[D.LOCK[k]]["d"])
-		else:
-			info.text = "[b]Undiscovered[/b]\n%s" % mute("Carry the right kago from two gods in one run and this blessing may be offered to you.")
-	var first := -1
-	var i := 0
+	var items := []
 	for k in D.LEGD:
 		var L: Dictionary = D.LEGD[k]
 		var r := combo_rarity(k)
-		var sl := ComboSlab.new()
-		sl.setup(cp.has(k), Color(D.GOD[L["g"][0]]["c"]), Color(D.GOD[L["g"][1]]["c"]), GOD_KJ.get(L["g"][0], "") + GOD_KJ.get(L["g"][1], ""), L["n"], D.RN[r], Color(D.RC[r]), i)
-		sl.name = "slab_" + k
-		var ii := i
-		sl.tapped.connect(func():
-			A.play("click", 1.0, 0.0, 0.08)
-			pick_slab.call(ii))
-		gr.add_child(sl)
-		slabs.append(sl)
-		if first < 0 and cp.has(k):
-			first = i
-		i += 1
-	if first >= 0:
-		pick_slab.call(first)
-	else:
-		info.text = mute("No combinations found yet. Tap a stone to learn how to find it.")
+		var info := ""
+		if cp.has(k):
+			n += 1
+			info = _combo_text(k)
+		elif not G.leg_ok(k):
+			info = "[b]Undiscovered[/b]\n%s" % mute("Sealed. %s Then carry the right kago from two gods to find it." % D.ACH[D.LOCK[k]]["d"])
+		else:
+			info = "[b]Undiscovered[/b]\n%s" % mute("Carry the right kago from two gods in one run and this blessing may be offered to you.")
+		items.append({"k": k, "lit": cp.has(k), "c1": Color(D.GOD[L["g"][0]]["c"]), "c2": Color(D.GOD[L["g"][1]]["c"]),
+			"kj": GOD_KJ.get(L["g"][0], "") + GOD_KJ.get(L["g"][1], ""), "n": L["n"], "sub": D.RN[r], "sc": Color(D.RC[r]), "info": info})
+	_tile_sub(v, iw, "%d of %d found. When you carry the right kago from two gods, their blessings can join." % [n, D.LEGD.size()])
+	_tile_grid(v, iw, 3, items, "No combinations found yet. Tap a stone to learn how to find it.", true)
+
+## Achievements: earned ones lit in lacquer and gold with the 済 seal and their Honour.
+func _tiles_ach(v: VBoxContainer, iw: float) -> void:
+	var ach: Dictionary = G.M["ach"]
+	var items := []
+	for id in D.ACH:
+		var a: Dictionary = D.ACH[id]
+		var done: bool = ach.has(id)
+		var opens := ""
+		for k in D.LOCK:
+			if D.LOCK[k] == id:
+				opens = "\n" + mute("Unseals the kago combination %s." % D.LEGD[k]["n"])
+		var info := "[b]%s[/b]  [color=#9a7a12][b]+%d Honour[/b][/color]\n%s\n%s%s" % [a["n"], a["h"], a["d"], mute("Earned." if done else "Not earned yet."), opens]
+		items.append({"k": id, "lit": done, "c1": Color("#a3201c"), "c2": Color("#c9a227"), "kj": "済", "n": a["n"],
+			"sub": "+%d Honour" % a["h"], "sc": Color("#c9a227"), "info": info})
+	_tile_sub(v, iw, "%d of %d earned. Each pays Honour once, and some unseal kago combinations." % [ach.size(), D.ACH.size()])
+	_tile_grid(v, iw, 4, items, "No achievements yet. Tap a stone to see what it asks of you.")
+
+## Kago: each found blessing lit in its god's colour, in order of the gods.
+func _tiles_kago(v: VBoxContainer, iw: float) -> void:
+	var cp: Dictionary = G.M["col"]["pk"]
+	var n := 0
+	var items := []
+	for g in D.GOD:
+		var gd: Dictionary = D.GOD[g]
+		var gc := Color(gd["c"])
+		for k in D.PK:
+			var P: Dictionary = D.PK[k]
+			if P["g"] != g:
+				continue
+			var have := cp.has(k)
+			var god := "[color=%s][b]%s[/b][/color], god of %s" % [gc.darkened(0.2).to_html(false), gd["n"], str(gd["t"]).to_lower()]
+			var info := ""
+			if have:
+				n += 1
+				info = "[b]%s[/b]\n%s\n%s\n%s" % [P["n"], god, P["d"], mute("Can rise to rank %s in one run." % D.RO[P["m"]]) if int(P["m"]) > 1 else mute("A single rank.")]
+			else:
+				info = "[b]Undiscovered[/b]\nA blessing of %s.\n%s" % [god, mute("Take it when %s offers it on the climb to add it to your scroll." % gd["n"])]
+			items.append({"k": k, "lit": have, "c1": gc.lightened(0.12), "c2": gc.darkened(0.12), "kj": GOD_KJ.get(g, ""), "n": P["n"],
+				"sub": gd["n"], "sc": gc, "info": info})
+	_tile_sub(v, iw, "%d of %d found. Every god offers a few blessings on the climb." % [n, D.PK.size()])
+	_tile_grid(v, iw, 4, items, "No kago found yet. Tap a stone to see whose blessing it is.")
+
+## The five elements: one mastered for each clear at a higher ascension, lit in its own colour.
+func _tiles_godai(v: VBoxContainer, iw: float) -> void:
+	var gd := int(G.M.get("godai", 0))
+	var items := []
+	for i in D.GODAI.size():
+		var e: Dictionary = D.GODAI[i]
+		var c := Color(GODAI_C[i])
+		var info := "[b]%s %s[/b]  [color=%s][b]%s[/b][/color]\n" % [e["kj"], e["t"], c.darkened(0.25).to_html(false), e["b"]]
+		if i < gd:
+			info += mute("Mastered. Its bonus is part of every run. Read its lesson again under Achievements and unlocks.")
+		elif i == gd:
+			info += mute("Next: clear the climb at ascension %d or higher." % i if i > 0 else "Next: clear the climb.")
+		else:
+			info += mute("Master the elements before it first.")
+		items.append({"k": e["k"], "lit": i < gd, "c1": c.lightened(0.15), "c2": c.darkened(0.15), "kj": e["kj"], "n": e["n"],
+			"sub": e["b"], "sc": c, "info": info})
+	_tile_sub(v, iw, "%d of %d mastered. Clear the climb to master Earth, then one more element for each clear at a higher ascension." % [gd, D.GODAI.size()])
+	_tile_grid(v, iw, 3, items, "No elements mastered yet. Tap a stone to see how to earn it.", true)
 
 
 func _menu_credits(box: VBoxContainer) -> void:
@@ -3660,7 +3891,7 @@ func collections_screen() -> void:
 				names.append(D.PK[k]["n"] if cp.has(k) else "???")
 		rt(kc, "[color=%s][b]%s %s[/b][/color] %s\n%s" % [D.GOD[g]["c"], GOD_KJ.get(g, ""), D.GOD[g]["n"], mute("· " + D.GOD[g]["t"]), " · ".join(names)])
 	line(kc)
-	var cb := btn(kc, "See the kago combinations", func(): menu("combos", 1), "AltButton")
+	var cb := btn(kc, "See the kago combinations", func(): tiles("combos"), "AltButton")
 	cb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	# armoury
 	var gc := card()
