@@ -368,6 +368,20 @@ func lg(k: String) -> int:
 func ring(i: int) -> int:
 	return 1 if int(M.get("godai", 0)) > i else 0
 
+## How many kago this run carries from one god (a legendary counts for both its gods).
+func god_n(g: String) -> int:
+	if S == null:
+		return 0
+	var n := 0
+	for k in S["pk"]:
+		if int(S["pk"][k]) <= 0:
+			continue
+		if D.PK.has(k) and str(D.PK[k]["g"]) == g:
+			n += 1
+		elif D.LEGD.has(k) and g in D.LEGD[k]["g"]:
+			n += 1
+	return n
+
 func pk(k: String) -> int:
 	if S == null:
 		return 0
@@ -820,7 +834,8 @@ func mk(s: int, b: bool, v: float) -> Dictionary:
 	f["hp"] = roundi(hp)
 	f["atk"] = roundi(atk)
 	f["def"] = roundi(df)
-	f["rm"] = 3.0 if b else (1.4 if v == 1.15 else (0.8 if v == 0.9 else 1.0))
+	# warlords pay three times a rival; the last warlord, the Shogun, pays six times
+	f["rm"] = (6.0 if s == D.NS else 3.0) if b else (1.4 if v == 1.15 else (0.8 if v == 0.9 else 1.0))
 	f["tag"] = "Boss" if b else ("Easy" if v == 0.9 else ("Fair" if v == 1.0 else "Hard"))
 	return f
 
@@ -1014,9 +1029,18 @@ func ev_outcome(k: String, i: int, g: int) -> String:
 			return "A looter leaps from the grass. You drive him off but lose %d health." % ev_hurt(0.15)
 		["field", 1]: return "You bow to the fallen and walk on with a clear mind." + add_xp(ev_x())
 		["smith", 0]:
-			var b: int = S["w"]["v"]
-			S["w"]["v"] = roundi(S["w"]["v"] * 1.1) + 1
-			return "Your %s gleams. Its attack rises from %d to %d." % [S["w"]["n"], b, S["w"]["v"]]
+			# he re-tempers the blade to your level with a finer edge, and adds a forge level for free,
+			# so the sword is worth keeping rather than swapping for the next drop
+			var w: Dictionary = S["w"]
+			var b: int = w["v"]
+			var q := mini(125, int(w.get("q", 100)) + 10)
+			keep_hp(func():
+				w["q"] = q
+				w["l"] = maxi(int(w["l"]), int(S["lvl"]))
+				w["v"] = maxi(int(w["v"]) + 1, roundi(D.RMU[w["r"]] * (4 + 1.8 * int(w["l"])) * q / 100.0))
+				if int(w.get("f", 0)) < fmax(w):
+					w["f"] = int(w.get("f", 0)) + 1)
+			return "The smith re-tempers your %s to match your strength and folds in a finer edge. Its base attack rises from %d to %d, and it is now forged +%d." % [w["n"], b, w["v"], int(w.get("f", 0))]
 		["smith", 1]: return "You thank him and keep walking."
 		["kitsune", 0]:
 			if randf() < 0.6:
@@ -1124,6 +1148,7 @@ func win_fight(me_hp: int, f: Dictionary, st: Dictionary) -> String:
 	var xp := rx(f)
 	S["xp"] += xp
 	S["gold"] += g
+	S["gd"] = int(S.get("gd", 0)) + g
 	S["wins"] += 1
 	add_tot("duels")
 	if f.get("b"):
@@ -1135,7 +1160,9 @@ func win_fight(me_hp: int, f: Dictionary, st: Dictionary) -> String:
 		add_tot("amb")
 	if pk("resolve"):
 		S["hp"] = mini(st["hp"], S["hp"] + ceili(st["hp"] * 0.15 * pk("resolve") * (2 if pk("moonveil") else 1)))
-	var msg := "[b]Victory.[/b] You defeated %s and earned %s gold and %s XP." % [f["n"], fmt(g), fmt(xp)]
+	var msg := "[b]Victory.[/b] You defeated %s. This duel won you %s gold and %s XP." % [f["n"], fmt(g), fmt(xp)]
+	if f.get("b") and int(f.get("s", 0)) == D.NS:
+		msg += "\nAcross the whole climb your duels won you %s gold." % fmt(int(S["gd"]))
 	var up := false
 	while S["lvl"] < 30 and S["xp"] >= need():
 		S["xp"] -= need()
@@ -1151,9 +1178,9 @@ func win_fight(me_hp: int, f: Dictionary, st: Dictionary) -> String:
 	save()
 	return msg
 
-## How many hearts the health row shows: three to start, one more every four levels, ten at most.
-func heart_n() -> int:
-	return clampi(3 + int(S["lvl"]) / 4, 3, 10) if S != null else 3
+## Lives left this run, shown as hearts at the top. A run has one life: fall once and it ends.
+func lives() -> int:
+	return 1
 
 ## Ends the run, banks Honour and returns the summary used by the end screens.
 func end_run(victory: bool) -> Dictionary:
@@ -1201,7 +1228,7 @@ func end_run(victory: bool) -> Dictionary:
 	var na := check_ach()
 	if na.size():
 		ex += ("\n" if ex != "" else "") + ach_txt(na)
-	var out := {"h": h, "heat": heat, "ex": ex, "st": S["st"] - 1 if S["st"] > D.NS else S["st"], "wins": S["wins"], "losses": S["losses"], "name": S["name"], "lk": S["lk"], "cls": S["cls"], "wr": wr_of(), "ring": ring}
+	var out := {"h": h, "heat": heat, "ex": ex, "st": S["st"] - 1 if S["st"] > D.NS else S["st"], "wins": S["wins"], "losses": S["losses"], "gd": int(S.get("gd", 0)), "name": S["name"], "lk": S["lk"], "cls": S["cls"], "wr": wr_of(), "ring": ring}
 	S = null
 	save()
 	return out

@@ -214,7 +214,7 @@ var EV := {
 	"onsen": {"k": "湯", "t": "A hidden hot spring", "d": "Steam curls up from an onsen tucked among mountain rocks. Snow monkeys watch you from the far side.", "o": ["Bathe", "Train on the trail"]},
 	"dice": {"k": "賽", "t": "Chō or han", "d": "In a smoky roadside hut, gamblers shake two dice under a bamboo cup. \"Even or odd, samurai? Double or nothing.\"", "o": ["Bet on chō (even)", "Bet on han (odd)", "Leave the table"]},
 	"field": {"k": "戦", "t": "An old battlefield", "d": "Torn banners and rusted armour lie in the tall grass where two clans once clashed.", "o": ["Search the fallen", "Bow and pay respects"]},
-	"smith": {"k": "鍛", "t": "The village swordsmith", "d": "An old smith at a glowing forge offers to polish and sharpen your blade.", "o": ["Have it sharpened", "Decline"]},
+	"smith": {"k": "鍛", "t": "The village swordsmith", "d": "An old smith at a glowing forge offers to re-temper your blade to match your strength, with a free forge level.", "o": ["Have it sharpened", "Decline"]},
 	"kitsune": {"k": "狐", "t": "The white fox", "d": "At a mossy Inari shrine, a white fox sits between the stone guardians and stares at you. Locals say it rewards the generous.", "o": ["Leave an offering", "Bow and leave"]},
 	"tea": {"k": "茶", "t": "A tea house on the Tōkaidō", "d": "The tea master invites you to kneel for a quiet ceremony while rain taps the paper screens.", "o": ["Share tea", "Listen to rumours"]},
 	"merchant": {"k": "商", "t": "A travelling merchant", "d": "A pack-laden peddler waves you over. Under the oilcloth is one fine piece. He will not wait for you.", "o": ["Buy it", "Haggle", "Walk on"]},

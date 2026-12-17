@@ -511,15 +511,27 @@ func ui(msg := "") -> void:
 	var tl := lbl(top, G.st_txt(), "H2")
 	tl.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	tl.autowrap_mode = TextServer.AUTOWRAP_OFF
-	var ol := lbl(top, "Daily shrine" if str(S.get("daily", "")) != "" else ("Heat %d" % G.heat_of(S.get("cu")) if G.heat_of(S.get("cu")) else "One life"), "Mute", true)
-	ol.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# your lives as hearts (one life a run), with the run's mode beside it when it has one
+	var lv := HBoxContainer.new()
+	lv.add_theme_constant_override("separation", 6)
+	lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lv.alignment = BoxContainer.ALIGNMENT_CENTER
+	top.add_child(lv)
+	var lives := FX.Hearts.new(1.0, G.lives(), 24.0)
+	lives.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	lv.add_child(lives)
+	var mode := "Daily shrine" if str(S.get("daily", "")) != "" else ("Heat %d" % G.heat_of(S.get("cu")) if G.heat_of(S.get("cu")) else "")
+	if mode != "":
+		lbl(lv, mode, "Mute").size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	gold_rt = rt(top, "")
 	gold_rt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	# health as a row of hearts
-	var hr := hrow(topc, 8)
-	var hearts := FX.Hearts.new(float(S["hp"]) / st["hp"], G.heart_n(), 26.0)
-	hearts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	hr.add_child(hearts)
+	# health as a green bar
+	var hr := hrow(topc, 10)
+	var hb := FX.Bar.new(float(S["hp"]) / st["hp"], UITheme.HP)
+	hb.custom_minimum_size.y = 14
+	hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hr.add_child(hb)
 	lbl(hr, "%d / %d" % [S["hp"], st["hp"]], "Mute").size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var tabs := hrow(app, 4)
 	for t in [["q", "Quest"], ["d", "Dojo"], ["s", "Shop"], ["r", "Retainers"], ["g", "Gear"], ["h", "Hero"]]:
@@ -901,7 +913,7 @@ func ev_card() -> void:
 			var m := G.ev_pick(idx)
 			if m != "":
 				ui(m)
-				to_top(), "" if i == 0 else "AltButton", cost > S["gold"])
+				to_top(), "" if i == 0 else "AltButton", cost > S["gold"], cost if cost > 0 else -1)
 
 func tab_d() -> void:
 	var S = G.S
@@ -984,7 +996,7 @@ func tab_s() -> void:
 	btn(r, "Heal · %s gold" % G.fmt(hc), func():
 		S["gold"] -= hc
 		S["hp"] = st["hp"]
-		ui("You are fully healed."), "", S["gold"] < hc or S["hp"] >= st["hp"])
+		ui("You are fully healed."), "", S["gold"] < hc or S["hp"] >= st["hp"], hc if S["hp"] < st["hp"] else -1)
 	var cc := card()
 	sect(cc, "Treasure chests", "宝", "Each chest holds 4 randomly rolled items: a weapon or armour, a helmet or charm, and two of any kind. Tap Odds to see what a chest can hold. Prices rise as you progress. Buy 5, 10 or 25 at once to see the best 5 items.")
 	for i in D.CH.size():
@@ -1629,9 +1641,21 @@ func kago_popup(offer: Array, on_pick: Callable, title := "The gods offer a bles
 			ml.add_theme_constant_override("outline_size", 12)
 			ml.custom_minimum_size.x = 56
 			mk.add_child(ml)
+			# a small gold mark under the god's sign when you already carry their kago
+			var gn := G.god_n(gg)
+			if gn > 0:
+				var bl := Label.new()
+				bl.text = "held ×%d" % gn
+				bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				bl.add_theme_font_override("font", UITheme.bold)
+				bl.add_theme_font_size_override("font_size", 15)
+				bl.add_theme_color_override("font_color", Color("#ffd977"))
+				mk.add_child(bl)
 		var gods := []
 		for gg in gs:
-			gods.append("[color=%s]%s[/color]" % [Color(D.GOD[gg]["c"]).lightened(0.3).to_html(false), D.GOD[gg]["n"]])
+			var gn := G.god_n(gg)
+			gods.append("[color=%s]%s[/color]%s" % [Color(D.GOD[gg]["c"]).lightened(0.3).to_html(false), D.GOD[gg]["n"],
+				(" [color=#ffd977]· you carry %d[/color]" % gn) if gn > 0 else ""])
 		var foot := ""
 		if is_l:
 			var reqs := []
@@ -1767,7 +1791,7 @@ func buy_row(parent: Control, ci: int, alt := false) -> void:
 		var cnt: int = n
 		var p := G.cprice(ci) * cnt
 		var t := ("%s gold" % G.fmt(p)) if cnt == 1 else ("×%d · %s" % [cnt, G.fmt(p)])
-		var b := btn(fl, t, func(): buy(ci, cnt), "AltButton" if (alt or cnt > 1) else "", S["gold"] < p or lk, p)
+		var b := btn(fl, t, func(): buy(ci, cnt), "AltButton" if (alt or cnt > 1) else "", S["gold"] < p or lk, -1 if lk else p)
 		if alt:
 			b.add_theme_color_override("font_color", Color("#f3e6c8"))
 
@@ -2126,8 +2150,7 @@ func fight(i: int) -> void:
 	var hm := lbl(cm, "%d / %d" % [me["hp"], me["max"]], "Mute")
 	var bm := FX.Bar.new(float(me["hp"]) / me["max"], UITheme.HP)
 	cm.add_child(bm)
-	var hz := FX.Hearts.new(float(me["hp"]) / me["max"], G.heart_n(), 20.0)
-	cm.add_child(hz)
+
 	var sm := rt(cm, "", 15)
 	rt(cf, "[b]%s[/b]" % f["n"])
 	var hf := lbl(cf, "%d / %d" % [fo["hp"], fo["max"]], "Mute")
@@ -2149,7 +2172,6 @@ func fight(i: int) -> void:
 		FX.quake(sframe)
 	var bars := func():
 		bm.set_value(float(me["hp"]) / me["max"])
-		hz.set_value(float(me["hp"]) / me["max"])
 		bf.set_value(float(fo["hp"]) / fo["max"])
 		hm.text = "%d / %d" % [me["hp"], me["max"]]
 		hf.text = "%d / %d" % [fo["hp"], fo["max"]]
@@ -2549,7 +2571,7 @@ func end_run(v: bool, msg: String, foe = null) -> void:
 		var c := card()
 		if msg != "":
 			rt(c, msg)
-		lbl(c, "Reached stage %d · %d wins · %d defeats" % [r["st"], r["wins"], r["losses"]], "Mute")
+		lbl(c, "Reached stage %d · %d wins · %d defeats · %s gold won in duels" % [r["st"], r["wins"], r["losses"], G.fmt(r["gd"])], "Mute")
 		rt(c, "[b]+%d Honour[/b] %s" % [r["h"], mute("(total %d)" % G.M["honor"])])
 		if r["ex"] != "":
 			rt(c, r["ex"])
