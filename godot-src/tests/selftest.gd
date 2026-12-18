@@ -121,15 +121,21 @@ func run(main) -> void:
 	m.scroll.scroll_vertical = 600
 	await wait(0.2)
 	await shot("dojo_students")
-	# devotion: three kago from one god outweigh three from three gods
+	# kindred kago: three kago from one god make each stronger; one from each of three gods doesn't
 	var pk0: Dictionary = G.S["pk"].duplicate()
 	G.S["pk"] = {"edge": 1, "draw": 1, "breaker": 1}
-	var dv3: float = G.devotion()
+	var kn3: float = G.kin("edge")
 	G.S["pk"] = {"edge": 1, "thun": 1, "wind": 1}
-	var dv1: float = G.devotion()
+	var kn1: float = G.kin("edge")
+	var op: Array = G.opens("eagle")
+	G.S["pk"] = {"edge": 1, "draw": 1}
+	var op2: Array = G.opens("eagle")
+	G.S["pk"] = {"edge": 1, "thun": 1, "tempest": 1}
+	var knl: float = G.kin("thun")
 	G.S["pk"] = pk0
-	print("DEVOTION one god ", dv3, " three gods ", dv1)
-	if not (dv3 > 0.1 and dv1 == 0.0): errs.append("devotion wrong %s %s" % [dv3, dv1])
+	print("KINDRED one god ", kn3, " three gods ", kn1, " with legendary ", knl, " opens ", op, op2)
+	if not (absf(kn3 - 1.3) < 0.001 and kn1 == 1.0 and absf(knl - 1.1) < 0.001): errs.append("kindred wrong %s %s %s" % [kn3, kn1, knl])
+	if op.size() != 0 or op2.size() != 1: errs.append("opens wrong: %s %s" % [op, op2])
 	m._dj_buy = 1
 	G.S["dj"] = []
 	G.S["gold"] = dg0
@@ -220,7 +226,7 @@ func run(main) -> void:
 			if G.S["pend"] != pend0 - 1: errs.append("level-up kago tap did not take")
 	# chest
 	if G.S != null:
-		G.S["gold"] = 50000.0
+		G.S["gold"] = 500000.0
 		G.S["st"] = 20
 		m.buy(2)
 		await wait(0.3)
@@ -501,7 +507,13 @@ func endgame() -> void:
 	var c0 = G.stats()["crit"]
 	var g0 = G.gold_mult()
 	G.M["cu"] = {"hp": 3, "atk": 2, "gold": 2, "amb": 1, "rest": 1, "forge": 1, "kago": 1, "crit": 1, "boss": 1}
+	# curses are the endgame: closed until every ascension is cleared
+	G.M["asc7"] = 0
 	G.new_run("Cur", "Man", "bushi", {"a": D.ARM[0], "c": D.ACC[0], "s": D.SKIN[0], "h": 0, "x": 0, "m": 0}, ["garrison"])
+	if G.heat_of(G.S["cu"]) != 0: errs.append("curses open before every ascension is cleared")
+	G.M["asc7"] = 1
+	G.new_run("Cur", "Man", "bushi", {"a": D.ARM[0], "c": D.ACC[0], "s": D.SKIN[0], "h": 0, "x": 0, "m": 0}, ["garrison"])
+	print("HEAT max ", G.heat_max())
 	seed(7)
 	var f1 = G.mk(10, false, 1.0)
 	print("CURSE hp ", f0["hp"], " -> ", f1["hp"], " atk ", f0["atk"], " -> ", f1["atk"], " crit ", c0, " -> ", G.stats()["crit"], " gold ", g0, " -> ", G.gold_mult(), " offers ", G.offers().size(), " heat ", G.heat_of(G.S["cu"]))
@@ -510,6 +522,38 @@ func endgame() -> void:
 	m.ui()
 	await wait(0.3)
 	await shot("curse_run")
+	# auto fight: pick a kind of rival and the next duel starts by itself
+	G.M["cu"] = {}
+	G.new_run("Auto", "Man", "bushi", {"a": D.ARM[0], "c": D.ACC[0], "s": D.SKIN[0], "h": 0, "x": 0, "m": 0}, ["garrison"])
+	G.S["st"] = 3
+	G.S["ev"] = ""
+	G.S["riv"] = null
+	m.tab = "q"
+	m.ui()
+	await wait(0.3)
+	var ab = m.app.find_child("auto_fair", true, false)
+	if ab == null:
+		errs.append("no auto fight buttons")
+	else:
+		await shot("auto_row")
+		var st0 = G.S["st"]
+		ab.pressed.emit()
+		for i in 40:
+			await wait(0.25)
+			if m.busy:
+				break
+		print("AUTO busy ", m.busy, " tag ", m.auto_tag)
+		if not m.busy:
+			errs.append("auto fight did not start a duel")
+		else:
+			await wait(0.6)
+			await shot("auto_fight")
+		m.auto_tag = ""
+		m._auto_gen += 1
+		for i in 120:
+			if not m.busy:
+				break
+			await wait(0.25)
 	G.M["cu"] = {"hp": 1, "gold": 1}
 	G.S = null
 	m.hall()

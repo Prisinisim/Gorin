@@ -77,7 +77,10 @@ func _write_meta() -> void:
 	if f:
 		f.store_string(JSON.stringify({"slot": slot, "set": _settings()}))
 
+var nosave := false   # the balance simulator plays without saving
 func save() -> void:
+	if nosave:
+		return
 	sync_col()
 	var f := FileAccess.open(slot_path(slot), FileAccess.WRITE)
 	if f:
@@ -279,8 +282,8 @@ func _ach_met(id: String) -> bool:
 			return true
 		"asc3": return int(M["ascMax"]) >= 3
 		"asc7": return int(M["ascMax"]) >= 7
-		"heat5": return int(M["heatMax"]) >= 5
-		"heat15": return int(M["heatMax"]) >= 15
+		"heat5": return int(M["heatMax"]) >= 10
+		"heat15": return int(M["heatMax"]) >= heat_max()
 		"deep50": return int(M["deep"]) >= 50
 		"deep70": return int(M["deep"]) >= 70
 		"daily1": return M["daily"].size() >= 1
@@ -317,15 +320,27 @@ func cu(k: String) -> int:
 		return 0
 	return int(S["cu"].get(k, 0))
 
+## Heat of a set of curses: each rank adds the heat the simulator gave it.
 func heat_of(d) -> int:
 	var h := 0
 	if d is Dictionary:
 		for k in d:
-			h += int(d[k])
+			if D.CU.has(k):
+				var hs: Array = D.CU[k]["h"]
+				for r in mini(int(d[k]), hs.size()):
+					h += int(hs[r])
 	return h
 
+## Heat with every curse at full rank.
+func heat_max() -> int:
+	var full := {}
+	for k in D.CU:
+		full[k] = int(D.CU[k]["m"])
+	return heat_of(full)
+
+## Curses are the endgame: they open once a climb at the last ascension is cleared.
 func curses_open() -> bool:
-	return int(M["ascMax"]) >= 1
+	return int(M.get("asc7", 0)) >= 1
 
 func today() -> String:
 	var d := Time.get_date_dict_from_system(true)
@@ -372,16 +387,45 @@ func ring(i: int) -> int:
 	return 1 if int(M.get("godai", 0)) > i else 0
 
 ## How many kago this run carries from one god (a legendary counts for both its gods).
-## Devotion: carrying several kago from one god makes you stronger, so a run built on one or two gods
-## beats one of each. Bonus to attack and health by how many of a god's kago you carry.
-func dev_of(n: int) -> float:
-	return D.DEV[mini(n, D.DEV.size() - 1)]
+## Kindred kago: each kago grows D.KIN stronger for every other kago you carry from its god,
+## and D.KINL stronger for every legendary its god is part of, so a run built on one or two gods
+## beats one of each. Legendaries themselves don't grow.
+func kin(k: String) -> float:
+	if S == null or not D.PK.has(k):
+		return 1.0
+	var g: String = D.PK[k]["g"]
+	var n := 0
+	var l := 0
+	for x in S["pk"]:
+		if int(S["pk"][x]) <= 0 or x == k:
+			continue
+		if D.PK.has(x) and str(D.PK[x]["g"]) == g:
+			n += 1
+		elif D.LEGD.has(x) and g in D.LEGD[x]["g"]:
+			l += 1
+	return 1.0 + D.KIN * n + D.KINL * l
 
-func devotion() -> float:
-	var t := 0.0
-	for g in D.GOD:
-		t += dev_of(god_n(g))
-	return t
+## Names of the legendaries that taking kago k would open (their other kago already carried).
+func opens(k: String) -> Array:
+	var out := []
+	if S == null or pk(k) or not D.PK.has(k):
+		return out
+	for l in D.LEGD:
+		var L: Dictionary = D.LEGD[l]
+		if pk(l) or not leg_ok(l) or not L["req"].has(k):
+			continue
+		if L["req"].all(func(r): return r == k or pk(r) > 0):
+			out.append(L["n"])
+	return out
+
+## Most poison stacks a foe can carry.
+func pz_cap() -> int:
+	return 10 if pk("plague") else (7 if pk("miresong") else 5)
+
+## How strong kago k is this run: its rank times its kindred bonus.
+func pe(k: String) -> float:
+	var r := pk(k)
+	return r * kin(k) if r > 0 else 0.0
 
 func god_n(g: String) -> int:
 	if S == null:
@@ -421,7 +465,7 @@ func fr(f: Dictionary) -> int:
 
 func gold_mult() -> float:
 	var c: Dictionary = D.CL[S["cls"]]
-	return (c["gold"] + c.get("gpl", 0.0) * (S["lvl"] - 1)) * (1 + 0.1 * pk("fortune") + 0.05 * pk("harvest") + 0.1 * lg("gold") + 0.25 * pk("windfall")) * (1 + ab_s("gold")) * (1 - 0.15 * cu("gold")) * (1 + 0.1 * ring(4))
+	return (c["gold"] + c.get("gpl", 0.0) * (S["lvl"] - 1)) * (1 + 0.1 * pe("fortune") + 0.05 * pe("harvest") + 0.1 * lg("gold") + 0.25 * pk("windfall") + 0.3 * pk("goldhearth") + 0.2 * pk("foxtrick")) * (1 + ab_s("gold")) * (1 - 0.15 * cu("gold")) * (1 + 0.1 * ring(4))
 
 ## Income multiplier for a student at level n: x2 at each MS milestone, then x4 every 25 levels from 200
 ## (x10 at each thousand), as heroes level in Clicker Heroes.
@@ -456,7 +500,7 @@ func gps() -> float:
 	for i in D.DB.size():
 		var n := djn(i)
 		t += D.DB[i][2] * n * dmul(n)
-	return t * D.CL[S["cls"]].get("idle", 1.0) * (1 + 0.1 * lg("idle") + 0.15 * pk("dojo") + 0.5 * pk("garrison"))
+	return t * D.CL[S["cls"]].get("idle", 1.0) * (1 + 0.1 * lg("idle") + 0.15 * pe("dojo") + 0.5 * pk("garrison"))
 
 ## Tap gold at Sharper Focus level t: 0.1 base, +0.5 per level, doubled every 5 levels, then your gold bonuses.
 func tap_at(tl: int) -> float:
@@ -483,17 +527,21 @@ func tcost() -> int:
 func lockd(i: int) -> bool:
 	return S["st"] < D.CH[i]["u"]
 
+## A chest costs its base price, rising 6% a stage, plus some minutes of what your dojo earns
+## (D.CHT seconds), so a big dojo never makes chests cheap.
 func cprice(i: int) -> int:
-	return roundi(D.CH[i]["p"] * (1 + 0.1 * S["st"]) * (1.25 if S["asc"] >= 6 else 1.0) * (1 - 0.06 * pk("tithe")))
+	return roundi((D.CH[i]["p"] * (1 + 0.1 * S["st"]) * pow(D.CHG, S["st"] - 1) + D.CHT[i] * gps()) * (1.25 if S["asc"] >= 6 else 1.0) * (1 - minf(0.5, 0.06 * pe("tithe"))) * (1 + 0.3 * cu("chest")))
 
+## A full heal costs a base that rises with stage and level, plus some seconds of dojo income
+## that also grow with your level.
 func hcost() -> int:
-	return roundi((10 + 5.7 * S["st"]) * 1.2 * (1 - 0.15 * pk("bale")))
+	return roundi(((10 + 5.7 * S["st"]) * 1.2 + 4 * S["lvl"] + (D.HLT + D.HLL * S["lvl"]) * gps()) * (1 - minf(0.6, 0.15 * pe("bale"))) * (1 + 0.5 * cu("heal")))
 
 func rg(f: Dictionary) -> int:
 	return roundi((11 + 4 * f["z"]) * f["rm"] * gold_mult())
 
 func rx(f: Dictionary) -> int:
-	return roundi((12 + 5 * f["z"]) * f["rm"] * (1 + 0.2 * pk("scholar") + 0.12 * pk("harvest")) * (1 + ab_s("wis")))
+	return roundi((12 + 5 * f["z"]) * f["rm"] * (1 + 0.2 * pe("scholar") + 0.12 * pe("harvest")) * (1 + ab_s("wis")))
 
 func ab_val(k: String, r: int) -> float:
 	match k:
@@ -548,21 +596,18 @@ func stats() -> Dictionary:
 	var hp: float = 60 + 10 * L + c["ph"] * L + gs("h")
 	var atk: float = 6 + 1.6 * L + c["pa"] * L + gs("v")
 	var df: float = 2 + 0.7 * L + gs("d")
-	var dv := 1 + devotion()
-	hp *= dv
-	atk *= dv
-	hp *= c["hp"] * (1 + 0.1 * pk("vigor") + 0.05 * pk("hearth") + 0.04 * pk("bedrock") + 0.05 * lg("hp") + 0.25 * pk("maelstrom") + 0.1 * ring(0) + 0.05 * ring(4))
-	atk *= c["atk"] * (1 + 0.08 * pk("edge") + 0.06 * pk("swallow") + 0.05 * pk("hearth") + 0.05 * lg("dmg") + 0.1 * pk("garrison") + 0.1 * ring(2) + 0.05 * ring(4))
-	df *= c["def"] * (1 + 0.08 * pk("skin") + 0.06 * pk("discipline") + 0.06 * pk("bedrock"))
-	var crit: float = c["crit"] + 0.1 * pk("eagle")
-	var leech: float = 0.1 * pk("blood") * (2 if pk("radiance") else 1)
-	var pierce: float = 0.06 * pk("breaker") + 0.03 * pk("discipline")
+	hp *= c["hp"] * (1 + 0.1 * pe("vigor") + 0.05 * pe("hearth") + 0.04 * pe("bedrock") + 0.05 * lg("hp") + 0.25 * pk("maelstrom") + 0.2 * pk("deeproot") + 0.1 * ring(0) + 0.05 * ring(4))
+	atk *= c["atk"] * (1 + 0.08 * pe("edge") + 0.06 * pe("swallow") + 0.05 * pe("hearth") + 0.05 * lg("dmg") + 0.1 * pk("garrison") + 0.15 * pk("bloodmoon") + 0.1 * pk("goldhearth") + 0.1 * ring(2) + 0.05 * ring(4))
+	df *= c["def"] * (1 + 0.08 * pe("skin") + 0.06 * pe("discipline") + 0.06 * pe("bedrock"))
+	var crit: float = c["crit"] + 0.1 * pe("eagle")
+	var leech: float = 0.1 * pe("blood") * (2 if pk("radiance") else 1)
+	var pierce: float = 0.06 * pe("breaker") + 0.03 * pe("discipline")
 	crit += ab_s("crit")
 	if cu("crit"):
 		crit *= 0.5
 	leech += ab_s("leech") + 0.03 * ring(1)
 	pierce += ab_s("pierce")
-	return {"hp": roundi(hp), "atk": roundi(atk), "def": roundi(df), "crit": crit, "leech": leech, "pierce": pierce, "dodge": minf(0.35, ab_s("dodge") + 0.04 * ring(3) + 0.02 * pk("swallow") + 0.03 * pk("shade"))}
+	return {"hp": roundi(hp), "atk": roundi(atk), "def": roundi(df), "crit": crit, "leech": leech, "pierce": pierce, "dodge": minf(0.35, ab_s("dodge") + 0.04 * ring(3) + 0.02 * pe("swallow") + 0.03 * pe("shade") + 0.08 * pk("foxtrick"))}
 
 # ---------- items ----------
 var _idc := 0
@@ -939,7 +984,7 @@ func roll_chest(ci: int) -> Array:
 			if t <= s:
 				r = j
 				break
-		if r < 5 and randf() < 0.1 * pk("luck") + 0.15 * pk("windfall"):
+		if r < 5 and randf() < 0.1 * pe("luck") + 0.15 * pk("windfall"):
 			r += 1
 		var slot = pick(["w", "a"]) if k == 0 else (pick(["k", "o"]) if k == 1 else pick(D.SLOTS))
 		var it := gen(r, slot, S["lvl"])
@@ -973,8 +1018,13 @@ func _offers() -> Array:
 		if pk(k) < D.PK[k]["m"]:
 			av.append(k)
 	var out := []
-	if el.size() and randf() < 0.6:
-		out.append(pick(el))
+	# every pair of kago that opens a legendary makes legendaries likelier: one is offered 70% of the
+	# time once any is open, and a second 35% of the time once two or more are
+	el.shuffle()
+	if el.size() and randf() < 0.7:
+		out.append(el[0])
+	if el.size() > 1 and randf() < 0.35:
+		out.append(el[1])
 	var g := 0
 	while out.size() < 3 and g < 80:
 		g += 1
@@ -1010,7 +1060,7 @@ func ev_g() -> int:
 	return roundi((11 + 5.7 * S["st"]) * gold_mult())
 
 func ev_x() -> int:
-	return roundi((12 + 7 * S["st"]) * (1 + 0.2 * pk("scholar") + 0.12 * pk("harvest")) * (1 + ab_s("wis")))
+	return roundi((12 + 7 * S["st"]) * (1 + 0.2 * pe("scholar") + 0.12 * pe("harvest")) * (1 + ab_s("wis")))
 
 func add_xp(x: int) -> String:
 	S["xp"] += x
@@ -1167,16 +1217,9 @@ func new_run(name: String, g: String, cls: String, lk: Dictionary, lp: Array = [
 		"inv": [], "pk": {}, "pend": 0, "hp": 0, "rest": 1, "asc": M["asc"], "wins": 0, "losses": 0, "dj": [], "tl": 0,
 		"ts": Time.get_unix_time_from_system(), "riv": null, "ev": "", "inf": "", "off": null, "lp": lp.duplicate(),
 		"cu": {} if daily or not curses_open() else M["cu"].duplicate(), "daily": today() if daily else ""}
+	# every run starts with an empty dojo: the students and focus of the last run don't come along
 	if daily:
 		S["asc"] = 0
-	else:
-		# dojo training carries over between runs at the same ascension
-		var dj = M.get("dojo")
-		if dj is Dictionary and int(dj.get("asc", -1)) == int(S["asc"]) and dj.get("dj") is Array and dj["dj"].size() <= D.DB.size():
-			S["dj"] = dj["dj"].duplicate()
-			while S["dj"].size() < D.DB.size():
-				S["dj"].append(0)
-			S["tl"] = int(dj.get("tl", 0))
 	for k in lp:
 		S["pk"][k] = 1
 		for r in D.LEGD[k]["req"]:
@@ -1209,7 +1252,7 @@ func win_fight(me_hp: int, f: Dictionary, st: Dictionary) -> String:
 	if f.get("amb"):
 		add_tot("amb")
 	if pk("resolve"):
-		S["hp"] = mini(st["hp"], S["hp"] + ceili(st["hp"] * 0.15 * pk("resolve") * (2 if pk("moonveil") else 1)))
+		S["hp"] = mini(st["hp"], S["hp"] + ceili(st["hp"] * 0.15 * pe("resolve") * (2 if pk("moonveil") else 1)))
 	var msg := "[b]Victory.[/b] You defeated %s. This duel won you %s gold and %s XP." % [f["n"], fmt(g), fmt(xp)]
 	if f.get("b") and int(f.get("s", 0)) == D.NS:
 		msg += "\nAcross the whole climb your duels won you %s gold." % fmt(int(S["gd"]))
@@ -1238,7 +1281,7 @@ func end_run(victory: bool) -> Dictionary:
 	victory = victory or bool(S.get("clear", 0))
 	M["maxLvl"] = maxi(int(M.get("maxLvl", 1)), S["lvl"])
 	var heat := heat_of(S.get("cu"))
-	var h := roundi((pow(maxf(0, S["st"] - 1), 1.2) * 1.4 + (60 if victory else 0)) * (1 + 0.25 * S["asc"]) * (1 + 0.1 * heat))
+	var h := roundi((pow(maxf(0, S["st"] - 1), 1.2) * 1.4 + (60 if victory else 0)) * (1 + 0.25 * S["asc"]) * (1 + 0.05 * heat))
 	M["honor"] += h
 	M["best"] = maxi(M["best"], D.NS if victory else mini(S["st"], D.NS))
 	add_tot("runs")
@@ -1251,8 +1294,7 @@ func end_run(victory: bool) -> Dictionary:
 		M["deep"] = S["st"] - 1
 		ex += "[b]New endless record: stage %d.[/b] " % M["deep"]
 	var dk := str(S.get("daily", ""))
-	if dk == "":
-		M["dojo"] = {"asc": int(S["asc"]), "dj": S["dj"].duplicate(), "tl": int(S["tl"])}
+	M.erase("dojo")
 	if dk != "" and not M["daily"].has(dk):
 		var cleared: int = S["st"] - 1
 		M["daily"][dk] = {"st": cleared, "lvl": S["lvl"], "score": daily_score(cleared + 1, S["lvl"]), "name": S["name"]}
@@ -1269,6 +1311,9 @@ func end_run(victory: bool) -> Dictionary:
 	if victory and gd < D.GODAI.size() and S["asc"] >= gd:
 		M["godai"] = gd + 1
 		ring = gd
+	if victory and int(S["asc"]) >= 7 and not int(M.get("asc7", 0)) and str(S.get("daily", "")) == "":
+		M["asc7"] = 1
+		ex += "[b]Every ascension is cleared. Curses are open in the Hall.[/b] "
 	if victory and S["asc"] == M["ascMax"] and M["ascMax"] < 7:
 		M["ascMax"] += 1
 		ex += "[b]Ascension %d unlocked.[/b]" % M["ascMax"]

@@ -4,7 +4,7 @@ extends Node
 
 const NS := 35        # stages in a run
 const BE := 7         # a boss every 7 stages
-const LATE := 0.004   # late-game enemy scaling
+const LATE := 0.007   # late-game enemy scaling
 const HARD := 2.24    # foes x this in health and attack (about 5x the damage you take per fight)
 
 var ARM := ["#a3262a", "#2e4a8a", "#2f6b4f", "#4a4a52", "#7a4fa0", "#c27a2c", "#1b6f8a", "#d4af37", "#e8e4d8", "#4d5d73", "#2a2a30"]
@@ -112,6 +112,12 @@ var CH := [
 	{"n": "Jade chest", "k": "翠", "p": 3200, "w": [0, 10, 30, 35, 20, 5], "u": 15},
 	{"n": "Dragon chest", "k": "龍", "p": 12000, "w": [0, 0, 15, 35, 35, 15], "u": 24},
 ]
+## Chests: price growth per stage, and seconds of dojo income added to each chest's price.
+const CHG := 1.06
+var CHT := [45.0, 150.0, 480.0, 1500.0, 4800.0]
+## Healer: seconds of dojo income in the price, plus more per level.
+const HLT := 15.0
+const HLL := 1.5
 var CC := ["#b87333", "#b8c0cc", "#e0b84a", "#3fb58a", "#c0392b"]
 var CD := ["#7a4a22", "#7d8794", "#a8842a", "#26785a", "#7a1f1f"]
 
@@ -209,6 +215,21 @@ var LEGD := {
 	"pyre": {"g": ["kag", "hach"], "req": ["ember", "edge"], "n": "Kagutsuchi’s Pyre", "d": "Every critical hit sets the foe ablaze, and your burns deal double damage"},
 	"mountain": {"g": ["oya", "sus"], "req": ["stone", "vigor"], "n": "Mountain King", "d": "Stone builds twice as fast, and you send back 20% of the damage you take"},
 	"cyclone": {"g": ["fuj", "rai"], "req": ["gale", "eagle"], "n": "Fujin’s Cyclone", "d": "Gale Blade strikes twice as often, and after each dodge your next strike deals 40% more"},
+	# more legendaries, so most pairs of gods can meet
+	"miresong": {"g": ["mag", "sui"], "req": ["venom", "tide"], "n": "Song of the Mire", "d": "Poison stacks up to 7, and Flowing Water heals 1% more for each poison stack on the foe"},
+	"ashfall": {"g": ["kag", "oya"], "req": ["ember", "quake"], "n": "Ashfall", "d": "Burning foes lose a quarter of their defence, and Earthshaker adds 25% of your defence instead of 15%"},
+	"steamveil": {"g": ["sui", "kag"], "req": ["mist", "blaze"], "n": "Veil of Steam", "d": "Your water shield is twice as big, and your strikes deal 20% more while it holds"},
+	"blackwind": {"g": ["mag", "fuj"], "req": ["miasma", "wind"], "n": "Black Wind", "d": "Each dodge poisons the foe, and poisoned foes miss 8% of their strikes"},
+	"bloodmoon": {"g": ["hach", "tsu"], "req": ["edge", "shade"], "n": "Blood Moon", "d": "+15% attack, and once you survive a fatal blow your strikes deal double for the rest of the duel"},
+	"goldhearth": {"g": ["ina", "kag"], "req": ["fortune", "hearth"], "n": "Golden Hearth", "d": "+30% gold from wins and +10% attack"},
+	"riverstone": {"g": ["sui", "oya"], "req": ["under", "stone"], "n": "River Stone", "d": "Start each duel with 2 stone stacks, and each stack adds 2% to Undertow’s chance"},
+	"sunforge": {"g": ["ama", "kag"], "req": ["flare", "ember"], "n": "Sun Forge", "d": "Burning foes take 20% more from your strikes, and each burn heals you for half its damage"},
+	"thunderbrand": {"g": ["rai", "kag"], "req": ["spark", "kindle"], "n": "Thunder Brand", "d": "Lightning sets the foe ablaze, and your burns deal 50% more damage"},
+	"foxtrick": {"g": ["ina", "fuj"], "req": ["tithe", "swallow"], "n": "Fox Trickster", "d": "+8% chance to dodge and +20% gold from wins"},
+	"deeproot": {"g": ["oya", "ama"], "req": ["bedrock", "dawnlight"], "n": "Deep Roots", "d": "+20% health, and First Light heals double"},
+	"seaserpent": {"g": ["sus", "sui"], "req": ["coil", "current"], "n": "Sea Serpent", "d": "Below half health your strikes deal 25% more, and Undertow comes twice as often"},
+	"venomstorm": {"g": ["mag", "rai"], "req": ["rotting", "thun"], "n": "Venom Storm", "d": "Each bolt of lightning adds two poison stacks"},
+	"ironwill": {"g": ["hach", "oya"], "req": ["discipline", "landslide"], "n": "Iron Will", "d": "Stone stacks up to 8, and each stack adds 2% to your attack"},
 }
 
 var TW := {"wound": ["Wounded", "25% less health"], "clumsy": ["Clumsy", "misses 20% of strikes"], "bare": ["Unarmoured", "30% less defence"], "rusty": ["Rusty blade", "20% less attack"]}
@@ -223,8 +244,10 @@ var RK := ["Ashigaru", "Samurai", "Hatamoto", "Gokenin", "Taisho", "Karo", "Daim
 var DB := [["Training Dummy", 15, 0.06], ["Apprentice", 75, 0.264], ["Spear Novice", 300, 0.888], ["Archer", 1200, 2.94],
 	["Sensei", 6000, 11.71], ["Shrine Keeper", 30000, 44.7], ["Ronin Swordsman", 120000, 130.3], ["Mountain Monk", 750000, 565.7],
 	["Grandmaster", 4500000, 2232.0], ["Kensei", 30000000, 9384.0]]
-## Devotion bonus to attack and health for carrying 0..5 different kago from one god.
-var DEV := [0.0, 0.0, 0.05, 0.12, 0.22, 0.35]
+## Kindred kago: each kago grows KIN stronger for every other kago you carry from its god,
+## and KINL stronger for every legendary you carry that its god is part of.
+const KIN := 0.15
+const KINL := 0.1
 var MS := [10, 25, 50, 75, 100, 125, 150, 175]
 const DGROW := 1.07
 var ASC := ["Enemies have 12% more health", "Enemies have 8% more attack", "Enemies have one fewer weakness", "Rest heals 20% instead of 30%", "Enemies hit 10% harder", "Chests cost 25% more", "Bosses gain an extra strength and 25% more health"]
@@ -361,18 +384,23 @@ const SAYINGS := [
 
 
 # ---------- curses, achievements, intro (the endgame) ----------
-## Curses: chosen in the Hall once the climb has been cleared. Each rank is one heat,
-## and every heat adds 10% Honour at the end of the run. m is the most ranks.
+## Curses: the endgame, chosen in the Hall once every ascension is cleared. m is the most ranks;
+## h is the heat each rank adds, set from the balance simulator (tests/sim.gd --each): the harder a
+## curse made simulated climbs, the more heat it is worth. Every heat adds 5% Honour. Calibrated Dec 17 at Ascension 7 with ten legendaries and all five elements:
+## about 1.2 stages lost per heat (Thick Hides and Sharp Steel hit hardest).
 var CU := {
-	"hp": {"n": "Thick Hides", "k": "厚", "d": "Rivals have %d%% more health", "per": 15, "m": 3},
-	"atk": {"n": "Sharp Steel", "k": "鋭", "d": "Rivals have %d%% more attack", "per": 10, "m": 3},
-	"boss": {"n": "Warlord’s Pride", "k": "傲", "d": "Warlords have %d%% more health", "per": 25, "m": 2},
-	"gold": {"n": "Empty Purse", "k": "貧", "d": "You earn %d%% less gold", "per": 15, "m": 2},
-	"amb": {"n": "Restless Road", "k": "伏", "d": "Ambushes come twice as often", "per": 0, "m": 1},
-	"rest": {"n": "No Sleep", "k": "眠", "d": "You can’t rest between duels", "per": 0, "m": 1},
-	"forge": {"n": "Greedy Smith", "k": "鍛", "d": "Forging and reforging cost 50% more", "per": 0, "m": 1},
-	"kago": {"n": "Quiet Gods", "k": "黙", "d": "The gods offer two kago instead of three", "per": 0, "m": 1},
-	"crit": {"n": "Dull Eye", "k": "鈍", "d": "Your critical chance is halved", "per": 0, "m": 1},
+	"hp": {"n": "Thick Hides", "k": "厚", "d": "Rivals have %d%% more health", "per": 15, "m": 4, "h": [3, 2, 1, 1]},
+	"atk": {"n": "Sharp Steel", "k": "鋭", "d": "Rivals have %d%% more attack", "per": 10, "m": 4, "h": [2, 2, 2, 1]},
+	"boss": {"n": "Warlord’s Pride", "k": "傲", "d": "Warlords have %d%% more health", "per": 25, "m": 3, "h": [1, 2, 1]},
+	"gold": {"n": "Empty Purse", "k": "貧", "d": "You earn %d%% less gold", "per": 15, "m": 3, "h": [1, 1, 1]},
+	"amb": {"n": "Restless Road", "k": "伏", "d": "Ambushes come twice as often", "per": 0, "m": 1, "h": [1]},
+	"rest": {"n": "No Sleep", "k": "眠", "d": "You can’t rest between duels", "per": 0, "m": 1, "h": [1]},
+	"forge": {"n": "Greedy Smith", "k": "鍛", "d": "Forging and reforging cost 50% more", "per": 0, "m": 1, "h": [1]},
+	"kago": {"n": "Quiet Gods", "k": "黙", "d": "The gods offer two kago instead of three", "per": 0, "m": 1, "h": [1]},
+	"crit": {"n": "Dull Eye", "k": "鈍", "d": "Your critical chance is halved", "per": 0, "m": 1, "h": [1]},
+	"heal": {"n": "Bitter Medicine", "k": "苦", "d": "The healer charges %d%% more", "per": 50, "m": 2, "h": [1, 1]},
+	"chest": {"n": "Sealed Chests", "k": "封", "d": "Treasure chests cost %d%% more", "per": 30, "m": 2, "h": [2, 1]},
+	"first": {"n": "Swift Blades", "k": "速", "d": "Rivals always strike first", "per": 0, "m": 1, "h": [2]},
 }
 
 ## Legendary kago that start locked; each opens with the achievement named here.
@@ -393,7 +421,7 @@ var ACH := {
 	"foes": {"n": "Know Your Enemy", "d": "Defeat every kind of rival and all five warlords.", "h": 30},
 	"asc3": {"n": "Rising Heat", "d": "Reach Ascension 3.", "h": 25},
 	"asc7": {"n": "Seventh Heaven", "d": "Unlock Ascension 7.", "h": 50},
-	"heat5": {"n": "Burning Road", "d": "Clear the climb with 5 heat of curses.", "h": 40},
+	"heat5": {"n": "Burning Road", "d": "Clear the climb with 10 heat of curses.", "h": 40},
 	"heat15": {"n": "Inferno", "d": "Clear the climb with every curse at full rank.", "h": 100},
 	"deep50": {"n": "Beyond the Map", "d": "Reach stage 50 on the endless climb.", "h": 30},
 	"deep70": {"n": "Cloud Walker", "d": "Reach stage 70 on the endless climb.", "h": 60},
@@ -407,7 +435,7 @@ var INTRO := "The old shogun is dead, and five warlords hold the mountain road t
 var HOWTO := [
 	["道", "The climb", "Each stage, choose one of three rivals: Easy, Fair or Hard. Harder rivals pay more gold and XP. A warlord blocks the road every seventh stage, and some stages hide an ambush you can’t turn down."],
 	["闘", "Duels", "Duels play out on their own. Health, attack, defence and critical chance decide them. Read each rival’s weaknesses and strengths before you choose. Lose a duel and the run ends, so rest when you’re hurt."],
-	["加護", "Kago", "Each level, the gods offer kago, blessings that change how you fight. Two kago from the right pair of gods can open a legendary kago, so build around one or two gods. Every extra kago from the same god adds devotion, more attack and health, and that god offers you more often."],
+	["加護", "Kago", "Each level, the gods offer kago, blessings that change how you fight. Two kago from the right pair of gods can open a legendary kago. Every kago grows stronger for each other kago you carry from its god, and for each legendary its god is part of, so build around one or two gods. The gods you follow also offer more often."],
 	["刀", "Gear and gold", "Buy chests in the Shop and wear the best weapon, armour, helmet and charm in Gear, then forge them stronger. Train in the Dojo for gold, and hire retainers to fight beside you."],
 	["誉", "Honour", "When a run ends you earn Honour. Spend it in the Hall of Legacy on lasting upgrades. Clear the climb to open ascensions, curses, the endless climb and more Honour. The daily shrine gives everyone the same climb each day."],
 ]

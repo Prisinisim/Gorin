@@ -13,6 +13,8 @@ var _no_perk := false
 const DOJO_TAPS := 5
 var _dojo_taps := 0
 var _dj_buy := 1
+var auto_tag := ""   # auto fight: the kind of rival ("Easy", "Fair" or "Hard") fought each stage, or "" when off
+var _auto_gen := 0
 var spd := 1
 var gold_rt: RichTextLabel = null
 var cost_buttons: Array = []
@@ -60,8 +62,11 @@ func _ready() -> void:
 		ui(away)
 	else:
 		hall()
-		if G.fresh and not "--selftest" in OS.get_cmdline_user_args():
+		if G.fresh and not "--selftest" in OS.get_cmdline_user_args() and not "--sim" in OS.get_cmdline_user_args():
 			menu("intro")
+	if "--sim" in OS.get_cmdline_user_args() and ResourceLoader.exists("res://tests/sim.gd"):
+		load("res://tests/sim.gd").new().run(self)
+		return
 	if "--selftest" in OS.get_cmdline_user_args() and ResourceLoader.exists("res://tests/selftest.gd"):
 		_test = load("res://tests/selftest.gd").new()
 		_test.run(self)
@@ -572,7 +577,7 @@ func tab_q() -> void:
 		S["riv"] = G.new_riv()
 	var R: Array = S["riv"]
 	var amb: bool = int(R[0].get("amb", 0)) == 1
-	var p: float = (0.2 if S["asc"] >= 4 else 0.3) + 0.2 * G.pk("meditate")
+	var p: float = (0.2 if S["asc"] >= 4 else 0.3) + 0.2 * G.pe("meditate")
 	var c := card()
 	var h := hrow(c, 14)
 	var pv := portrait(h, 70)
@@ -585,6 +590,15 @@ func tab_q() -> void:
 	lbl(info, "Health %d / %d" % [S["hp"], st["hp"]], "Mute")
 	info.add_child(FX.Bar.new(minf(1.0, float(S["xp"]) / G.need()), UITheme.GOLD))
 	lbl(info, "XP %d / %d" % [S["xp"], G.need()], "Mute")
+	if auto_tag != "":
+		var ac := card()
+		var ar := hrow(ac)
+		var at := rt(ar, "[b]Auto fight is on[/b]\n" + mute("Fighting %s rivals each stage. Warlords and ambushes are fought too. It rests when you are hurt and stops if your health runs low." % auto_tag.to_lower()))
+		at.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn(ar, "Stop", func():
+			auto_tag = ""
+			_auto_gen += 1
+			ui("Auto fight is off."), "AltButton").name = "auto_stop"
 	var rr := hrow(c)
 	var no_rest := G.cu("rest") > 0
 	lbl(rr, "No Sleep curse: you can’t rest this run." if no_rest else "One rest is allowed between battles.", "Mute")
@@ -604,7 +618,8 @@ func tab_q() -> void:
 		if not int(R[0].get("seen", 0)):
 			R[0]["seen"] = 1
 			G.save()
-			ambush_popup.call_deferred()
+			if auto_tag == "":
+				ambush_popup.call_deferred()
 	else:
 		if S["st"] % D.BE == 0:
 			sect(oc, "Boss duel", "将", "A warlord bars the road. Win and the way ahead opens.")
@@ -613,6 +628,8 @@ func tab_q() -> void:
 	if R.size() > 1:
 		rival_columns(oc, R)
 		road_row(oc, R, amb)
+		auto_row(oc)
+		_auto_next.call_deferred()
 		return
 	for i in R.size():
 		var f: Dictionary = R[i]
@@ -639,6 +656,7 @@ func tab_q() -> void:
 				if m != "":
 					ui(m), "AltButton", S["gold"] < bco, bco)
 	road_row(oc, R, amb)
+	_auto_next.call_deferred()
 
 var oc_pulse: StyleBoxFlat = null
 
@@ -831,6 +849,54 @@ func rival_columns(oc: VBoxContainer, R: Array) -> void:
 		var b := btn(col, "Fight", func(): fight(idx))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
+## Auto fight: choose the kind of rival, and every stage that kind is fought for you.
+func auto_row(oc: VBoxContainer) -> void:
+	line(oc)
+	lbl(oc, "Auto fight: choose a kind of rival and the climb plays itself, fighting that kind every stage." if auto_tag == "" else "Auto fight: tap another kind to switch.", "Mute")
+	var fl := hrow(oc, 6)
+	for t in ["Easy", "Fair", "Hard"]:
+		var tg: String = t
+		var b := btn(fl, "Auto · " + t, func():
+			auto_tag = tg
+			_auto_gen += 1
+			ui(), "AltOn" if auto_tag == t else "AltButton")
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.name = "auto_" + t.to_lower()
+
+## The next auto fight: rests if hurt, waits for any pop-up, then fights the chosen kind of rival.
+## Stops at a road event (yours to answer) or when your health runs low.
+func _auto_next() -> void:
+	if auto_tag == "" or busy or G.S == null or tab != "q":
+		return
+	var S = G.S
+	if str(S.get("ev", "")) != "" or not (S["riv"] is Array):
+		return
+	var R: Array = S["riv"]
+	var gen := _auto_gen
+	await get_tree().create_timer(0.9 / maxi(1, spd)).timeout
+	for i in 120:
+		if not (get_node_or_null("ambush_popup") or get_node_or_null("menu") or get_node_or_null("kago_popup") or get_node_or_null("tiles")):
+			break
+		await get_tree().create_timer(0.5).timeout
+	if gen != _auto_gen or auto_tag == "" or busy or G.S == null or tab != "q" or G.S["riv"] != R or str(G.S.get("ev", "")) != "":
+		return
+	var st := G.stats()
+	var amb: bool = int(R[0].get("amb", 0)) == 1
+	if S["hp"] < st["hp"] * 0.6 and S["rest"] and not G.cu("rest") and not amb:
+		var p: float = (0.2 if S["asc"] >= 4 else 0.3) + 0.2 * G.pe("meditate")
+		S["hp"] = mini(st["hp"], S["hp"] + ceili(st["hp"] * p))
+		S["rest"] = 0
+		G.save()
+	if S["hp"] < st["hp"] * 0.35:
+		auto_tag = ""
+		ui("[b]Auto fight stopped.[/b] Your health is low. Heal in the Shop, then start it again.")
+		return
+	var idx := 0
+	for i in R.size():
+		if str(R[i].get("tag", "")) == auto_tag:
+			idx = i
+	fight(idx)
+
 ## Bribes, scouts and paying off an ambush.
 func road_row(oc: VBoxContainer, R: Array, amb: bool) -> void:
 	var S = G.S
@@ -948,7 +1014,7 @@ func tab_d() -> void:
 	tb.button_down.connect(func(): tb.scale = Vector2(0.97, 0.97))
 	tb.button_up.connect(func(): tb.scale = Vector2.ONE)
 	tb.resized.connect(func(): tb.pivot_offset = tb.size / 2)
-	lbl(c, "Training pays only a trickle. The real income comes from your students. Each level costs 7% more than the last, and a student's income doubles at levels 10, 25, 50, 75, 100, 125, 150 and 175, then grows four times over every 25 levels from 200. Levelling a cheaper student is often worth more than the newest one. Your dojo keeps earning while you are away (up to 2 hours). Your students and focus stay with you after a fall and start over when you climb a new ascension.", "Mute", true)
+	lbl(c, "Training pays only a trickle. The real income comes from your students. Each level costs 7% more than the last, and a student's income doubles at levels 10, 25, 50, 75, 100, 125, 150 and 175, then grows four times over every 25 levels from 200. Levelling a cheaper student is often worth more than the newest one. Your dojo keeps earning while you are away (up to 2 hours). Every run starts with an empty dojo.", "Mute", true)
 	var u := card()
 	sect(u, "Dojo upgrades", "鍛", "Sharpen your focus and take on students.")
 	var r := hrow(u)
@@ -1194,8 +1260,8 @@ func tab_h() -> void:
 	gr.add_theme_constant_override("h_separation", 16)
 	ac.add_child(gr)
 	for pr in [["Health", "%d / %d" % [S["hp"], st["hp"]]], ["Attack", str(st["atk"])], ["Defence", str(st["def"])], ["Critical chance", "%d%%" % roundi(st["crit"] * 100)],
-			["Lifesteal", "%d%%" % roundi(st["leech"] * 100)], ["Armour piercing", "%d%%" % roundi(st["pierce"] * 100)], ["Evasion", "%d%%" % roundi((st["dodge"] + 0.07 * G.pk("wind")) * 100)],
-			["Healing after a win", "%d%%" % roundi(G.ab_s("mend") * 100)], ["XP bonus", "+%d%%" % roundi(((1 + 0.2 * G.pk("scholar") + 0.12 * G.pk("harvest")) * (1 + G.ab_s("wis")) - 1) * 100)], ["Gold bonus", "%+d%%" % roundi((G.gold_mult() - 1) * 100)], ["Devotion", "+%d%%" % roundi(G.devotion() * 100)],
+			["Lifesteal", "%d%%" % roundi(st["leech"] * 100)], ["Armour piercing", "%d%%" % roundi(st["pierce"] * 100)], ["Evasion", "%d%%" % roundi((st["dodge"] + 0.07 * G.pe("wind")) * 100)],
+			["Healing after a win", "%d%%" % roundi(G.ab_s("mend") * 100)], ["XP bonus", "+%d%%" % roundi(((1 + 0.2 * G.pe("scholar") + 0.12 * G.pe("harvest")) * (1 + G.ab_s("wis")) - 1) * 100)], ["Gold bonus", "%+d%%" % roundi((G.gold_mult() - 1) * 100)],
 			["Power rating", str(G.pw(st["hp"], st["atk"], st["def"]))], ["Experience", "%d / %d" % [S["xp"], G.need()]]]:
 		lbl(gr, pr[0])
 		var v := Label.new()
@@ -1212,7 +1278,7 @@ func perk_cards() -> void:
 		if G.pk(k):
 			own = true
 	var c := card()
-	sect(c, "Kago", "加護", "Blessings from the gods, earned as you level up. Carry several from one god for devotion: more attack and health the deeper you go.")
+	sect(c, "Kago", "加護", "Blessings from the gods, earned as you level up. Each kago grows %d%% stronger for every other kago you carry from its god, and %d%% for every legendary its god is part of." % [roundi(D.KIN * 100), roundi(D.KINL * 100)])
 	if not own:
 		lbl(c, "None yet. Level up to receive your first.", "Mute")
 	else:
@@ -1221,9 +1287,11 @@ func perk_cards() -> void:
 			if not ks.any(func(k): return G.pk(k) > 0):
 				continue
 			var t := "[b]%s[/b] %s" % [G.col(D.GOD[g]["n"], D.GOD[g]["c"]), mute(D.GOD[g]["t"])]
-			var gn := G.god_n(g)
-			var nx := G.dev_of(gn + 1) if gn < 5 else 0.0
-			t += "\n" + ("[b]Devotion %d[/b] · +%d%% attack and health%s" % [gn, roundi(G.dev_of(gn) * 100), (" · next +%d%%" % roundi(nx * 100)) if nx > 0 else ""] if gn >= 2 else mute("Carry a second kago of %s for devotion: +%d%% attack and health" % [D.GOD[g]["n"], roundi(G.dev_of(2) * 100)]))
+			var kb := 0.0
+			for k in ks:
+				if G.pk(k):
+					kb = G.kin(k)
+			t += "\n" + ("[b]Kindred · each %s kago is %d%% stronger[/b]" % [D.GOD[g]["n"], roundi((kb - 1.0) * 100)] if kb > 1.0 else mute("Carry a second kago of %s and each grows %d%% stronger" % [D.GOD[g]["n"], roundi(D.KIN * 100)]))
 			if D.GODL.has(g):
 				t += "\n[i]%s[/i]" % mute(D.GODL[g])
 			for k in ks:
@@ -1687,7 +1755,7 @@ func kago_popup(offer: Array, on_pick: Callable, title := "The gods offer a bles
 		for gg in gs:
 			var gn := G.god_n(gg)
 			gods.append("[color=%s]%s[/color]%s" % [Color(D.GOD[gg]["c"]).lightened(0.3).to_html(false), D.GOD[gg]["n"],
-				(" [color=#ffd977]· you carry %d%s[/color]" % [gn, ("; one more makes devotion +%d%%" % roundi(G.dev_of(gn + 1) * 100)) if not is_l and not G.pk(k) and G.dev_of(gn + 1) > G.dev_of(gn) else ""]) if gn > 0 else ""])
+				(" [color=#ffd977]· you carry %d[/color]" % gn) if gn > 0 else ""])
 		var foot := ""
 		if is_l:
 			var reqs := []
@@ -1695,7 +1763,17 @@ func kago_popup(offer: Array, on_pick: Callable, title := "The gods offer a bles
 				reqs.append(D.PK[r]["n"])
 			if start:
 				foot = "\n[color=#b9a688][i]Also starts you with %s.[/i][/color]" % " and ".join(reqs)
+			foot += "\n[color=#ffd977][i]Your %s and %s kago each grow %d%% stronger.[/i][/color]" % [D.GOD[gs[0]]["n"], D.GOD[gs[1]]["n"], roundi(D.KINL * 100)]
 		else:
+			var kb := G.kin(k)
+			var gnk := G.god_n(gs[0]) - (1 if G.pk(k) else 0)
+			if kb > 1.0:
+				foot += "\n[color=#ffd977][i]Kindred: %d%% stronger from the other %s blessings you carry.[/i][/color]" % [roundi((kb - 1.0) * 100), D.GOD[gs[0]]["n"]]
+			if not G.pk(k) and gnk > 0:
+				foot += "\n[color=#ffd977][i]Your %d %s kago each grow %d%% stronger.[/i][/color]" % [gnk, D.GOD[gs[0]]["n"], roundi(D.KIN * 100)]
+			for ln in G.opens(k):
+				foot += "\n[color=#ffd977][b]Opens a legendary: %s[/b][/color]" % ln
+		if not is_l:
 			var rk := G.pk(k)
 			var gline: String = D.GOD[gs[0]]["t"]
 			if L["m"] > 1:
@@ -2173,15 +2251,15 @@ func fight(i: int) -> void:
 		A.play("gong")
 	spd = int(G.M.get("spd", 1))
 	var st := G.stats()
-	var me := {"hp": maxi(1, S["hp"]), "max": st["hp"], "rage": 0, "used": 0, "sh": 0, "stone": 0, "pg": 0, "moon": 0, "gust": 0, "molt": 0}
+	var me := {"hp": maxi(1, S["hp"]), "max": st["hp"], "rage": 0, "used": 0, "sh": 0, "stone": 2 if G.pk("riverstone") else 0, "pg": 0, "moon": 0, "gust": 0, "molt": 0, "bm": 0}
 	if G.pk("mist"):
-		me["sh"] = ceili(st["hp"] * 0.1 * G.pk("mist"))
+		me["sh"] = ceili(st["hp"] * 0.1 * G.pe("mist") * (2 if G.pk("steamveil") else 1))
 	if G.pk("dawnlight"):
-		me["hp"] = mini(me["max"], me["hp"] + ceili(st["hp"] * 0.06 * G.pk("dawnlight")))
+		me["hp"] = mini(me["max"], me["hp"] + ceili(st["hp"] * 0.06 * G.pe("dawnlight") * (2 if G.pk("deeproot") else 1)))
 	if G.pk("nightshade"):
 		f["pz"] = maxi(int(f.get("pz", 0)), G.pk("nightshade"))
 	var fo := {"hp": f["hp"], "max": f["hp"]}
-	var tm: float = (1 - 0.04 * G.pk("scales")) * (0.88 if G.pk("orochi") else 1.0)
+	var tm: float = (1 - minf(0.5, 0.04 * G.pe("scales"))) * (0.88 if G.pk("orochi") else 1.0)
 	var turn := [0]
 	clear(true)
 	var top := hrow(card())
@@ -2192,6 +2270,13 @@ func fight(i: int) -> void:
 		G.M["spd"] = spd
 		G.save()
 		sp.text = "Speed ×%d" % spd)
+	if auto_tag != "":
+		var ab := btn(top, "Stop auto", func(): pass, "AltButton")
+		ab.pressed.connect(func():
+			auto_tag = ""
+			_auto_gen += 1
+			ab.text = "Auto off"
+			ab.disabled = true)
 	var sframe := PanelContainer.new()
 	var sfs := StyleBoxFlat.new()
 	sfs.bg_color = Color("#3a0d0a")
@@ -2280,7 +2365,7 @@ func fight(i: int) -> void:
 	var guard := 0
 	while me["hp"] > 0 and fo["hp"] > 0 and guard < 300:
 		guard += 1
-		await _hit((turn[0] + (1 if f.get("amb", 0) and G.rt_l("shi") == 0 else 0)) % 2 == 0, f, st, me, fo, tm, turn, note, bars)
+		await _hit((turn[0] + (1 if (f.get("amb", 0) and G.rt_l("shi") == 0) or G.cu("first") else 0)) % 2 == 0, f, st, me, fo, tm, turn, note, bars)
 		turn[0] += 1
 	# bank the result the moment the duel is decided, so a page that reloads or crashes
 	# during the closing animation keeps the win
@@ -2316,15 +2401,17 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 	var crit := false
 	var tag := ""
 	var pk := func(k): return G.pk(k)
+	var pe := func(k): return G.pe(k)
 	if is_me and pk.call("tide") and me["hp"] < me["max"]:
-		var hl := ceili(me["max"] * 0.02 * pk.call("tide") * (2 if pk.call("moontide") else 1))
+		var hl := ceili(me["max"] * (0.02 * pe.call("tide") * (2 if pk.call("moontide") else 1) + (0.01 * int(f.get("pz", 0)) if pk.call("miresong") else 0.0)))
 		me["hp"] = mini(me["max"], me["hp"] + hl)
 		FX.num(stage.fm, "+" + str(hl), Color("#8fd3ff"))
 		bars.call()
 	if is_me:
-		d = maxi(1, roundi(st["atk"] * (0.85 + randf() * 0.3) - f["def"] * (1 - minf(0.8, st["pierce"])) * 0.5))
+		var fdef: float = f["def"] * (0.75 if pk.call("ashfall") and int(f.get("bn", 0)) > 0 else 1.0)
+		d = maxi(1, roundi(st["atk"] * (0.85 + randf() * 0.3) - fdef * (1 - minf(0.8, st["pierce"])) * 0.5))
 		if randf() < st["crit"]:
-			d = roundi(d * (1.8 + 0.2 * pk.call("spark")))
+			d = roundi(d * (1.8 + 0.2 * pe.call("spark")))
 			crit = true
 		if pk.call("draw") and turn[0] == 0:
 			d *= 3 if pk.call("thunderdraw") else 2
@@ -2334,25 +2421,37 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 		if pk.call("radiance") and me["hp"] > me["max"] * 0.7:
 			d = roundi(d * 1.15)
 		if me["rage"] and pk.call("rage"):
-			d = roundi(d * (1 + 0.25 * pk.call("rage")))
+			d = roundi(d * (1 + 0.25 * pe.call("rage")))
 			me["rage"] = 0
 			tag += " Thunder Drum!"
-		if pk.call("thun") and randf() < 0.12 * pk.call("thun") + (0.1 if pk.call("tempest") else 0.0):
-			var l := roundi(st["atk"] * 0.5 * (1 + 0.25 * pk.call("storm")))
+		if pk.call("thun") and randf() < 0.12 * pe.call("thun") + (0.1 if pk.call("tempest") else 0.0):
+			var l := roundi(st["atk"] * 0.5 * (1 + 0.25 * pe.call("storm")))
 			d += l
 			tag += " Lightning!"
+			if pk.call("thunderbrand"):
+				f["bn"] = 3
+			if pk.call("venomstorm"):
+				f["pz"] = mini(G.pz_cap(), int(f.get("pz", 0)) + 2)
 			if pk.call("maelstrom"):
 				me["hp"] = mini(me["max"], me["hp"] + ceili(l * 0.5))
 		if pk.call("blaze") and int(f.get("bn", 0)) > 0:
-			d = roundi(d * (1 + 0.1 * pk.call("blaze")))
+			d = roundi(d * (1 + 0.1 * pe.call("blaze")))
+		if pk.call("sunforge") and int(f.get("bn", 0)) > 0:
+			d = roundi(d * 1.2)
 		if pk.call("quake"):
-			d += roundi(st["def"] * 0.15 * pk.call("quake"))
+			d += roundi(st["def"] * (0.25 if pk.call("ashfall") else 0.15) * pe.call("quake"))
 		if pk.call("rotting") and int(f.get("pz", 0)) > 0:
-			d = roundi(d * (1 + 0.04 * pk.call("rotting") * int(f["pz"])))
+			d = roundi(d * (1 + 0.04 * pe.call("rotting") * int(f["pz"])))
 		if pk.call("landslide") and me["stone"] > 0:
-			d = roundi(d * (1 + 0.03 * pk.call("landslide") * me["stone"]))
+			d = roundi(d * (1 + (0.03 * pe.call("landslide") + (0.02 if pk.call("ironwill") else 0.0)) * me["stone"]))
 		if pk.call("valour") and f["b"]:
-			d = roundi(d * (1 + 0.12 * pk.call("valour")))
+			d = roundi(d * (1 + 0.12 * pe.call("valour")))
+		if pk.call("steamveil") and me["sh"] > 0:
+			d = roundi(d * 1.2)
+		if pk.call("seaserpent") and me["hp"] < me["max"] * 0.5:
+			d = roundi(d * 1.25)
+		if me["bm"]:
+			d *= 2
 		if me["gust"]:
 			d = roundi(d * 1.4)
 			me["gust"] = 0
@@ -2364,13 +2463,15 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 		var dot := 0
 		var dn := ""
 		if int(f.get("pz", 0)) > 0:
-			var pz := ceili(fo["max"] * 0.02 * f["pz"] * (1 + 0.35 * pk.call("rot")) * (0.5 if f["b"] else 1.0))
+			var pz := ceili(fo["max"] * 0.02 * f["pz"] * (1 + 0.35 * pe.call("rot")) * (0.5 if f["b"] else 1.0))
 			dot += pz
 			FX.num(stage.ff, "−" + str(pz), Color("#c6e05a"))
 			dn = "poison"
 		if int(f.get("bn", 0)) > 0:
-			var bz := maxi(1, roundi(st["atk"] * 0.25 * (1 + 0.3 * pk.call("kindle")) * (2 if pk.call("pyre") else 1)))
+			var bz := maxi(1, roundi(st["atk"] * 0.25 * (1 + 0.3 * pe.call("kindle")) * (2 if pk.call("pyre") else 1) * (1.5 if pk.call("thunderbrand") else 1.0)))
 			dot += bz
+			if pk.call("sunforge") and me["hp"] < me["max"]:
+				me["hp"] = mini(me["max"], me["hp"] + ceili(bz * 0.5))
 			f["bn"] -= 1
 			FX.burst(stage.ff, Color("#ff7a2a"), 10)
 			FX.num(stage.ff, "−" + str(bz), Color("#ffb070"))
@@ -2414,7 +2515,13 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 			note.call(f["n"] + " stumbles and misses!")
 			await nap(500)
 			return
-		if pk.call("smoke") and int(f.get("bn", 0)) > 0 and randf() < 0.08 * pk.call("smoke"):
+		if pk.call("blackwind") and int(f.get("pz", 0)) > 0 and randf() < 0.08:
+			_anim_fig(stage.figf, "stum")
+			FX.num(stage.ff, "Miss", Color.WHITE)
+			note.call("%s chokes on the black wind and misses." % f["n"])
+			await nap(500)
+			return
+		if pk.call("smoke") and int(f.get("bn", 0)) > 0 and randf() < 0.08 * pe.call("smoke"):
 			_anim_fig(stage.figf, "stum")
 			FX.num(stage.ff, "Miss", Color.WHITE)
 			note.call("%s swings blind through the smoke and misses." % f["n"])
@@ -2426,7 +2533,7 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 			note.call("Your warrior monk turns aside %s’s strike!" % f["n"])
 			await nap(600)
 			return
-		if randf() < 0.07 * pk.call("wind") + st["dodge"]:
+		if randf() < 0.07 * pe.call("wind") + st["dodge"]:
 			var t: String = "You dodge %s’s strike!" % f["n"]
 			if pk.call("tempest"):
 				var l := roundi(st["atk"] * 0.8)
@@ -2437,7 +2544,9 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 			if pk.call("cyclone"):
 				me["gust"] = 1
 			if pk.call("tailwind") and me["hp"] < me["max"]:
-				me["hp"] = mini(me["max"], me["hp"] + ceili(me["max"] * 0.04 * pk.call("tailwind")))
+				me["hp"] = mini(me["max"], me["hp"] + ceili(me["max"] * 0.04 * pe.call("tailwind")))
+			if pk.call("blackwind"):
+				f["pz"] = mini(G.pz_cap(), int(f.get("pz", 0)) + 1)
 			_anim_fig(stage.figm, "dodge")
 			stage.vm.play("block")
 			FX.num(stage.fm, "Dodged", Color("#bfefff"))
@@ -2449,15 +2558,15 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 			note.call(t)
 			await nap(700)
 			return
-		var dfe: float = st["def"] * (1 + 0.04 * pk.call("stone") * me["stone"])
+		var dfe: float = st["def"] * (1 + 0.04 * pe.call("stone") * me["stone"])
 		d = maxi(1, roundi((f["atk"] * (0.85 + randf() * 0.3) - dfe * 0.5) * tm))
 		if f["tr"].has("duelist") and randf() < 0.2:
 			d = roundi(d * 1.7)
 			crit = true
 		if int(f.get("pz", 0)) > 0 and pk.call("miasma"):
-			d = maxi(1, roundi(d * (1 - 0.06 * pk.call("miasma"))))
+			d = maxi(1, roundi(d * (1 - minf(0.5, 0.06 * pe.call("miasma")))))
 		if pk.call("coil") and me["hp"] < me["max"] * 0.5:
-			d = maxi(1, roundi(d * (1 - 0.06 * pk.call("coil"))))
+			d = maxi(1, roundi(d * (1 - minf(0.5, 0.06 * pe.call("coil")))))
 		if me["pg"] < pk.call("boulder"):
 			me["pg"] += 1
 			d = 0
@@ -2471,7 +2580,7 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 				f["stun"] = 1
 				tag += " The shield breaks in a ripple that knocks them off balance!"
 		if pk.call("stone"):
-			me["stone"] = mini(5, me["stone"] + (2 if pk.call("mountain") else 1))
+			me["stone"] = mini(8 if pk.call("ironwill") else 5, me["stone"] + (2 if pk.call("mountain") else 1))
 	# the strike
 	var bx: Vector2 = stage.base.get(att, att.position)
 	var lw := att.size.x * 0.32 * (1 if is_me else -1)
@@ -2489,6 +2598,9 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 		me["used"] = 1
 		tgt["hp"] = ceili(me["max"] * 0.4) if pk.call("moonveil") else 1
 		tag += " Undying Spirit!"
+		if pk.call("bloodmoon"):
+			me["bm"] = 1
+			tag += " The blood moon rises!"
 	if not is_me and tgt["hp"] <= 0 and G.rt_l("kag") > 0 and not int(G.S.get("kgu", 0)):
 		G.S["kgu"] = 1
 		tgt["hp"] = ceili(me["max"] * G.rt_v("kag"))
@@ -2499,15 +2611,15 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 		fo["hp"] = mini(fo["max"], fo["hp"] + ceili(fo["max"] * 0.03))
 	if is_me and fo["hp"] > 0 and f["tr"].has("counter") and randf() < 0.25:
 		me["hp"] = maxi(0, me["hp"] - maxi(1, roundi(f["atk"] / 2.0)))
-	if not is_me and me["hp"] > 0 and pk.call("kaeshi") and randf() < 0.2 * pk.call("kaeshi") + (0.2 if pk.call("orochi") else 0.0):
+	if not is_me and me["hp"] > 0 and pk.call("kaeshi") and randf() < 0.2 * pe.call("kaeshi") + (0.2 if pk.call("orochi") else 0.0):
 		fo["hp"] = maxi(0, fo["hp"] - maxi(1, roundi(st["atk"] / 2.0)))
 	if is_me and st["leech"]:
 		me["hp"] = mini(me["max"], me["hp"] + ceili(d * st["leech"]))
 	if is_me and crit and pk.call("flare"):
-		me["hp"] = mini(me["max"], me["hp"] + ceili(me["max"] * 0.03 * pk.call("flare")))
+		me["hp"] = mini(me["max"], me["hp"] + ceili(me["max"] * 0.03 * pe.call("flare")))
 	if not is_me and pk.call("molt") and not me["molt"] and me["hp"] > 0 and me["hp"] < me["max"] * 0.3:
 		me["molt"] = 1
-		me["hp"] = mini(me["max"], me["hp"] + ceili(me["max"] * 0.15 * pk.call("molt")))
+		me["hp"] = mini(me["max"], me["hp"] + ceili(me["max"] * 0.15 * pe.call("molt")))
 		tag += " You shed your skin and heal!"
 	if is_me and fo["hp"] > 0 and G.rt_l("wak") > 0:
 		var w := maxi(1, roundi(st["atk"] * G.rt_v("wak") * (1 + minf(0.1, 0.005 * G.S["wins"]))))
@@ -2518,24 +2630,24 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 		tag += " Poisoned!"
 	# the elements: Magatsuhi's poison, Kagutsuchi's fire, Suijin's undertow, Fujin's gale
 	if is_me and fo["hp"] > 0:
-		if pk.call("plague") or (pk.call("venom") and randf() < 0.15 * pk.call("venom")):
-			var cap := 10 if pk.call("plague") else 5
+		if pk.call("plague") or (pk.call("venom") and randf() < 0.15 * pe.call("venom")):
+			var cap := G.pz_cap()
 			if int(f.get("pz", 0)) < cap:
 				f["pz"] = int(f.get("pz", 0)) + 1
 				tag += " Poison ×%d!" % f["pz"]
 				FX.burst(el, Color("#b6d23a"), 8)
-		if (pk.call("ember") and randf() < 0.15 * pk.call("ember")) or (crit and pk.call("pyre")):
+		if (pk.call("ember") and randf() < 0.15 * pe.call("ember")) or (crit and pk.call("pyre")):
 			if int(f.get("bn", 0)) <= 0:
 				tag += " Ablaze!"
 			f["bn"] = 3
-		if pk.call("under") and not int(f.get("stun", 0)) and randf() < 0.15 * pk.call("under"):
+		if pk.call("under") and not int(f.get("stun", 0)) and randf() < (0.15 * pe.call("under") + (0.02 * me["stone"] if pk.call("riverstone") else 0.0)) * (2 if pk.call("seaserpent") else 1):
 			f["stun"] = 1
 			tag += " Undertow!"
 			if pk.call("current"):
-				var cw := maxi(1, roundi(st["atk"] * 0.3 * pk.call("current")))
+				var cw := maxi(1, roundi(st["atk"] * 0.3 * pe.call("current")))
 				fo["hp"] = maxi(0, fo["hp"] - cw)
 				tag += " The current strikes for %d." % cw
-		if pk.call("gale") and randf() < 0.15 * pk.call("gale") * (2 if pk.call("cyclone") else 1):
+		if pk.call("gale") and randf() < 0.15 * pe.call("gale") * (2 if pk.call("cyclone") else 1):
 			var gl := maxi(1, roundi(d * 0.5))
 			if f["b"]:
 				gl = mini(gl, ceili(fo["max"] * 0.15))
@@ -2657,6 +2769,8 @@ func shogun_choice(msg: String) -> void:
 
 # ---------------- end of a run ----------------
 func end_run(v: bool, msg: String, foe = null) -> void:
+	auto_tag = ""
+	_auto_gen += 1
 	var r := G.end_run(v)
 	if not G.daily_pending().is_empty():
 		_daily_post(func(_ok): pass)
@@ -3505,7 +3619,7 @@ func _combo_text(k: String) -> String:
 	var t := "[b]%s[/b]  [color=%s][b]%s[/b][/color]\n" % [L["n"], D.RC[r], D.RN[r]]
 	t += "[color=%s][b]%s[/b][/color] and [color=%s][b]%s[/b][/color]\n" % [Color(ga["c"]).darkened(0.2).to_html(false), ga["n"], Color(gb["c"]).darkened(0.2).to_html(false), gb["n"]]
 	t += "%s\n" % L["d"]
-	t += mute("Born from %s and %s. It turns up in about 1 in 5 full climbs%s." % [D.PK[L["req"][0]]["n"], D.PK[L["req"][1]]["n"], (", once unsealed by %s" % D.ACH[D.LOCK[k]]["n"]) if D.LOCK.has(k) else ""])
+	t += mute("Born from %s and %s. It can turn up once you carry both%s." % [D.PK[L["req"][0]]["n"], D.PK[L["req"][1]]["n"], (", once unsealed by %s" % D.ACH[D.LOCK[k]]["n"]) if D.LOCK.has(k) else ""])
 	return t
 
 ## The kago combinations: legendary kago born when two gods' blessings meet. Found ones glow in
@@ -3760,20 +3874,26 @@ func curse_card(msg: String) -> void:
 	var M := G.M
 	var cc := card()
 	if not G.curses_open():
-		sect(cc, "Curses", "呪", "Clear the climb once to open curses. Each curse makes the climb harder and raises the Honour you earn.")
+		sect(cc, "Curses", "呪", "The endgame. Clear the climb at every ascension, up to Ascension 7, to open curses. Each curse makes the climb harder and adds heat, and every heat adds Honour.")
 		return
 	var h := G.heat_of(M["cu"])
-	sect(cc, "Curses", "呪", "Choose curses for your next run. Each rank is one heat, and every heat adds 10%% Honour. Highest heat cleared: %d." % M["heatMax"])
-	rt(cc, "Heat [b]%d[/b] · +%d%% Honour" % [h, h * 10])
+	var hm := G.heat_max()
+	sect(cc, "Curses", "呪", "Choose curses for your next run. Each curse adds heat by how hard it made thousands of simulated climbs, so the cruelest curses are worth the most. Every heat adds 5%% Honour. Every curse at full rank is heat %d. Highest heat cleared: %d." % [hm, M["heatMax"]])
+	rt(cc, "Heat [b]%d[/b] of %d · +%d%% Honour" % [h, hm, h * 5])
 	for k in D.CU:
 		var cd: Dictionary = D.CU[k]
 		var key: String = k
 		var r := int(M["cu"].get(k, 0))
 		var mx: int = cd["m"]
+		var hs: Array = cd["h"]
 		line(cc)
 		var rw := hrow(cc, 6)
 		var d: String = cd["d"] % (cd["per"] * maxi(1, r)) if cd["per"] else cd["d"]
-		var tx := rt(rw, "[b]%s[/b] %s\n%s" % [cd["n"], mute("%d/%d" % [r, mx]), mute(d)])
+		var now_h := G.heat_of({key: r})
+		var heat_t := ("heat %d" % now_h) if r > 0 else ""
+		if r < mx:
+			heat_t += (" · " if heat_t != "" else "") + "next rank +%d heat" % int(hs[r])
+		var tx := rt(rw, "[b]%s %s[/b] %s\n%s\n%s" % [cd["k"], cd["n"], mute("%d/%d" % [r, mx]), mute(d), "[color=#8b2a24]%s[/color]" % heat_t])
 		tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var setr := func(v: int):
 			if v <= 0:
