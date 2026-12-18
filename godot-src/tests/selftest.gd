@@ -522,6 +522,21 @@ func endgame() -> void:
 	m.ui()
 	await wait(0.3)
 	await shot("curse_run")
+	# the dojo stays after a fall at the same ascension and starts over on a new one
+	G.M["cu"] = {}
+	G.new_run("Dj", "Man", "bushi", {"a": D.ARM[0], "c": D.ACC[0], "s": D.SKIN[0], "h": 0, "x": 0, "m": 0}, ["garrison"])
+	G.S["dj"] = [7]
+	G.end_run(false)
+	G.new_run("Dj", "Man", "bushi", {"a": D.ARM[0], "c": D.ACC[0], "s": D.SKIN[0], "h": 0, "x": 0, "m": 0}, ["garrison"])
+	var kept: int = G.S["dj"][0]
+	G.end_run(false)
+	var a0 = G.M["asc"]
+	G.M["asc"] = a0 + 1
+	G.new_run("Dj", "Man", "bushi", {"a": D.ARM[0], "c": D.ACC[0], "s": D.SKIN[0], "h": 0, "x": 0, "m": 0}, ["garrison"])
+	var fresh: int = G.S["dj"][0] if G.S["dj"].size() > 0 else 0
+	G.M["asc"] = a0
+	print("DOJO kept ", kept, " new ascension ", fresh)
+	if kept != 7 or fresh != 0: errs.append("dojo carry-over")
 	# auto fight: pick a kind of rival and the next duel starts by itself
 	G.M["cu"] = {}
 	G.new_run("Auto", "Man", "bushi", {"a": D.ARM[0], "c": D.ACC[0], "s": D.SKIN[0], "h": 0, "x": 0, "m": 0}, ["garrison"])

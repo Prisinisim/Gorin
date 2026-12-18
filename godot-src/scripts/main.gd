@@ -1014,7 +1014,7 @@ func tab_d() -> void:
 	tb.button_down.connect(func(): tb.scale = Vector2(0.97, 0.97))
 	tb.button_up.connect(func(): tb.scale = Vector2.ONE)
 	tb.resized.connect(func(): tb.pivot_offset = tb.size / 2)
-	lbl(c, "Training pays only a trickle. The real income comes from your students. Each level costs 7% more than the last, and a student's income doubles at levels 10, 25, 50, 75, 100, 125, 150 and 175, then grows four times over every 25 levels from 200. Levelling a cheaper student is often worth more than the newest one. Your dojo keeps earning while you are away (up to 2 hours). Every run starts with an empty dojo.", "Mute", true)
+	lbl(c, "Training pays only a trickle. The real income comes from your students. Each level costs 7% more than the last, and a student's income doubles at levels 10, 25, 50, 75, 100, 125, 150 and 175, then grows four times over every 25 levels from 200. Levelling a cheaper student is often worth more than the newest one. Your dojo keeps earning while you are away (up to 2 hours). Your students and focus stay after a fall and start over when you move up an ascension.", "Mute", true)
 	var u := card()
 	sect(u, "Dojo upgrades", "鍛", "Sharpen your focus and take on students.")
 	var r := hrow(u)

@@ -1217,9 +1217,16 @@ func new_run(name: String, g: String, cls: String, lk: Dictionary, lp: Array = [
 		"inv": [], "pk": {}, "pend": 0, "hp": 0, "rest": 1, "asc": M["asc"], "wins": 0, "losses": 0, "dj": [], "tl": 0,
 		"ts": Time.get_unix_time_from_system(), "riv": null, "ev": "", "inf": "", "off": null, "lp": lp.duplicate(),
 		"cu": {} if daily or not curses_open() else M["cu"].duplicate(), "daily": today() if daily else ""}
-	# every run starts with an empty dojo: the students and focus of the last run don't come along
 	if daily:
 		S["asc"] = 0
+	else:
+		# the dojo carries over after a fall at the same ascension, and starts over on a new one
+		var dj = M.get("dojo")
+		if dj is Dictionary and int(dj.get("asc", -1)) == int(S["asc"]) and dj.get("dj") is Array and dj["dj"].size() <= D.DB.size():
+			S["dj"] = dj["dj"].duplicate()
+			while S["dj"].size() < D.DB.size():
+				S["dj"].append(0)
+			S["tl"] = int(dj.get("tl", 0))
 	for k in lp:
 		S["pk"][k] = 1
 		for r in D.LEGD[k]["req"]:
@@ -1294,7 +1301,8 @@ func end_run(victory: bool) -> Dictionary:
 		M["deep"] = S["st"] - 1
 		ex += "[b]New endless record: stage %d.[/b] " % M["deep"]
 	var dk := str(S.get("daily", ""))
-	M.erase("dojo")
+	if dk == "":
+		M["dojo"] = {"asc": int(S["asc"]), "dj": S["dj"].duplicate(), "tl": int(S["tl"])}
 	if dk != "" and not M["daily"].has(dk):
 		var cleared: int = S["st"] - 1
 		M["daily"][dk] = {"st": cleared, "lvl": S["lvl"], "score": daily_score(cleared + 1, S["lvl"]), "name": S["name"]}
