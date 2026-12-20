@@ -418,6 +418,314 @@ func opens(k: String) -> Array:
 			out.append(L["n"])
 	return out
 
+## Legendaries a kago you carry is part of, where every other kago it needs is carried too
+## (owned, or ready to be offered). These kago glow brighter in the lists.
+func links(k: String) -> Array:
+	var out := []
+	if S == null or not pk(k) or not D.PK.has(k):
+		return out
+	for l in D.LEGD:
+		var L: Dictionary = D.LEGD[l]
+		if L["req"].has(k) and L["req"].all(func(r): return pk(r) > 0):
+			out.append(L["n"])
+	return out
+
+## Your side of a duel as it begins (health, shields and the counters the kago keep during the fight).
+func duel_me(st: Dictionary) -> Dictionary:
+	return {"hp": maxi(1, S["hp"]), "max": st["hp"], "rage": 0, "used": 0, "sh": 0, "stone": 2 if pk("riverstone") else 0, "pg": 0, "moon": 0, "gust": 0, "molt": 0, "bm": 0,
+		"ns": 0, "eye": 0, "ws": 0, "shd": 0, "shdu": 0, "coil": 0, "low": 0, "stag": 0, "fs": 0, "smk": 0, "sear": 0, "calm": 0, "dawn": 0}
+
+## Kago that act as a duel begins. Returns short lines for the fight log.
+func duel_open(f: Dictionary, me: Dictionary, fo: Dictionary, st: Dictionary) -> Array:
+	var t := []
+	if pk("mist"):
+		me["sh"] = ceili(st["hp"] * 0.1 * pe("mist") * (2 if pk("steamveil") else 1))
+	if pk("dawnlight"):
+		heal(me, fo, f, ceili(st["hp"] * 0.06 * pe("dawnlight") * (2 if pk("deeproot") else 1)))
+	if pk("nightshade"):
+		f["pz"] = maxi(int(f.get("pz", 0)), pk("nightshade"))
+	if int(S.get("rot", 0)) > 0:
+		if pk("rot"):
+			f["pz"] = mini(pz_cap(), maxi(int(f.get("pz", 0)), int(S["rot"])))
+			t.append("The rot spreads: poison ×%d." % f["pz"])
+		S["rot"] = 0
+	if pk("bale") and int(S.get("rice", 0)) > 0 and me["hp"] < me["max"] * 0.5:
+		S["rice"] = int(S["rice"]) - 1
+		heal(me, fo, f, ceili(me["max"] * 0.2 * kin("bale")))
+		t.append("You eat a rice ball.")
+	if pk("valour") and f.get("b"):
+		var cut := ceili(fo["max"] * minf(0.3, 0.08 * pe("valour")))
+		fo["hp"] = maxi(1, fo["hp"] - cut)
+		t.append("The warlord is already wounded.")
+	if pk("hearth"):
+		ignite(f, me, 1 + pk("hearth"))
+		t.append("The hearth fire sets the foe ablaze.")
+	if pk("meditate") and int(S.get("calm", 0)):
+		me["calm"] = 1
+	S["calm"] = 0
+	if pk("resolve") and int(S.get("dawn", 0)):
+		me["dawn"] = 1
+	S["dawn"] = 0
+	return t
+
+## Sets the foe ablaze for at least n turns. A fresh fire starts Wildfire over, and Smokescreen blinds the foe.
+func ignite(f: Dictionary, me: Dictionary, n: int) -> bool:
+	var fresh := int(f.get("bn", 0)) <= 0
+	f["bn"] = maxi(int(f.get("bn", 0)), n)
+	if fresh:
+		f["bt"] = 0
+		if pk("smoke") and (pk("smoke") >= 2 or not me["smk"]):
+			me["smk"] = 1
+			f["blind"] = 1
+	return fresh
+
+## Heals you in a duel. With Sun's Mercy, healing past full health sears the foe for twice the extra.
+func heal(me: Dictionary, fo: Dictionary, f: Dictionary, n: int) -> int:
+	if n <= 0:
+		return 0
+	var got := maxi(0, mini(me["max"] - me["hp"], n))
+	me["hp"] += got
+	if pk("blood") and n > got and fo["hp"] > 0:
+		var sr := (n - got) * 2
+		if f.get("b"):
+			sr = mini(sr, ceili(fo["max"] * 0.1))
+		fo["hp"] = maxi(0, fo["hp"] - sr)
+		me["sear"] += sr
+	return got
+
+# ---------- duel math shared by the fight screen and the balance sim ----------
+## Caps a bonus hit on a boss at a share of its health, so no kago one-shots a warlord.
+func bcap(f: Dictionary, fo: Dictionary, n: int, share: float) -> int:
+	return mini(n, ceili(fo["max"] * share)) if f.get("b") else n
+
+## Iron Body: at the start of each of your turns, 40% of the held damage seeps in, never past 1 health.
+func my_turn_start(me: Dictionary) -> int:
+	if me["stag"] <= 0:
+		return 0
+	var s := ceili(me["stag"] * 0.4)
+	me["stag"] -= s
+	var b: int = me["hp"]
+	me["hp"] = maxi(1, me["hp"] - s)
+	if me["hp"] < me["max"] * 0.5:
+		me["low"] = 1
+	return b - me["hp"]
+
+## Your strike before it lands. Returns [damage, crit, tag].
+func my_strike(f: Dictionary, me: Dictionary, st: Dictionary, fo: Dictionary, first: bool) -> Array:
+	var t := ""
+	me["ns"] += 1
+	var fdef: float = f["def"] * (0.75 if pk("ashfall") and int(f.get("bn", 0)) > 0 else 1.0) * (1.0 - float(f.get("crk", 0.0)))
+	var d := maxi(1, roundi(st["atk"] * (0.85 + randf() * 0.3) - fdef * (1 - minf(0.8, st["pierce"])) * 0.5))
+	var crit := false
+	if me["dawn"]:
+		me["dawn"] = 0
+		crit = true
+		t += " The dawn strike!"
+	elif randf() < st["crit"] + me["eye"]:
+		crit = true
+	if crit:
+		d = roundi(d * 1.8)
+	if pk("eagle"):
+		me["eye"] = 0.0 if crit else me["eye"] + 0.06 * pe("eagle")
+	if pk("draw") and first:
+		d *= 3 if pk("thunderdraw") else 2
+		if pk("thunderdraw") and not crit:
+			d = roundi(d * 1.8)
+			crit = true
+	if pk("radiance") and me["hp"] > me["max"] * 0.7:
+		d = roundi(d * 1.15)
+	if me["rage"] and pk("rage"):
+		d = roundi(d * (1 + 0.25 * pe("rage")))
+		me["rage"] = 0
+		t += " Thunder Drum!"
+	if pk("edge") and me["ns"] % 3 == 0:
+		d = roundi(d * (1 + 0.25 * pe("edge")))
+		t += " The war banner rallies!"
+	if pk("thun") and randf() < 0.12 * pe("thun") + (0.1 if pk("tempest") else 0.0):
+		var l := roundi(st["atk"] * 0.5)
+		d += l
+		t += " Lightning!"
+		if pk("thunderbrand"):
+			ignite(f, me, 3)
+		if pk("venomstorm"):
+			f["pz"] = mini(pz_cap(), int(f.get("pz", 0)) + 2)
+		if pk("maelstrom"):
+			heal(me, fo, f, ceili(l * 0.5))
+		if pk("storm") and not int(f.get("stun", 0)) and randf() < minf(0.8, 0.25 * pe("storm")):
+			f["stun"] = 1
+			f["stx"] = "is numb from the lightning and loses the attack"
+			t += " The foe goes numb!"
+	if pk("sunforge") and int(f.get("bn", 0)) > 0:
+		d = roundi(d * 1.2)
+	if pk("quake"):
+		d += roundi(st["def"] * (0.25 if pk("ashfall") else 0.15) * pe("quake"))
+	if pk("rotting") and int(f.get("pz", 0)) > 0:
+		d = roundi(d * (1 + 0.04 * pe("rotting") * int(f["pz"])))
+	if pk("ironwill") and me["stone"] > 0:
+		d = roundi(d * (1 + 0.02 * me["stone"]))
+	if pk("landslide") and me["stone"] >= (8 if pk("ironwill") else 5):
+		d += roundi(st["atk"] * 0.2 * pe("landslide") * me["stone"])
+		me["stone"] = 0
+		t += " Landslide!"
+	if pk("steamveil") and me["sh"] > 0:
+		d = roundi(d * 1.2)
+	if pk("seaserpent") and me["hp"] < me["max"] * 0.5:
+		d = roundi(d * 1.25)
+	if me["bm"]:
+		d *= 2
+	if me["gust"]:
+		d = roundi(d * 1.4)
+		me["gust"] = 0
+		t += " Gust!"
+	d = bcap(f, fo, d, 0.3)
+	if pk("breaker"):
+		f["crk"] = minf(0.4, float(f.get("crk", 0.0)) + 0.04 * pe("breaker"))
+	return [d, crit, t]
+
+## What follows your strike once it lands: sparks, the calm cut and Sun's Mercy. Returns a tag.
+func after_me(f: Dictionary, me: Dictionary, st: Dictionary, fo: Dictionary, d: int, crit: bool) -> String:
+	var t := ""
+	if fo["hp"] > 0 and crit and pk("spark"):
+		var s := bcap(f, fo, maxi(1, roundi(st["atk"] * 0.3 * pe("spark"))), 0.15)
+		fo["hp"] = maxi(0, fo["hp"] - s)
+		t += " A spark arcs for %d." % s
+	if fo["hp"] > 0 and me["calm"]:
+		me["calm"] = 0
+		var c := bcap(f, fo, maxi(1, roundi(d * 0.6 * pe("meditate"))), 0.15)
+		fo["hp"] = maxi(0, fo["hp"] - c)
+		t += " A calm second cut for %d." % c
+	var sr: int = me["sear"]
+	if pk("blood"):
+		heal(me, fo, f, ceili(me["max"] * 0.02 * pe("blood") * (2 if pk("radiance") else 1)))
+	if st["leech"] > 0:
+		heal(me, fo, f, ceili(d * st["leech"]))
+	if crit and pk("flare"):
+		heal(me, fo, f, ceili(me["max"] * 0.03 * pe("flare")))
+	if me["sear"] > sr:
+		t += " Sun’s Mercy sears for %d." % (me["sear"] - sr)
+	return t
+
+## Poison and fire before the foe moves. Takes the health off and returns [poison, burn, ember burst].
+func dot_tick(f: Dictionary, me: Dictionary, st: Dictionary, fo: Dictionary) -> Array:
+	var pz := 0
+	var bz := 0
+	var eb := 0
+	if int(f.get("pz", 0)) > 0:
+		pz = ceili(fo["max"] * 0.02 * f["pz"] * (0.5 if f["b"] else 1.0))
+	if int(f.get("bn", 0)) > 0:
+		var bt := mini(5, int(f.get("bt", 0)))
+		bz = maxi(1, roundi(st["atk"] * 0.25 * (1 + 0.2 * pe("blaze") * bt) * (2 if pk("pyre") else 1) * (1.5 if pk("thunderbrand") else 1.0)))
+		f["bt"] = int(f.get("bt", 0)) + 1
+		f["bn"] -= 1
+		if pk("sunforge"):
+			heal(me, fo, f, ceili(bz * 0.5))
+		if int(f["bn"]) <= 0 and pk("kindle"):
+			eb = bcap(f, fo, maxi(1, roundi(st["atk"] * 0.4 * pe("kindle"))), 0.15)
+	fo["hp"] = maxi(0, fo["hp"] - pz - bz - eb)
+	return [pz, bz, eb]
+
+## The foe's strike before your guards. Returns [damage, crit].
+func foe_raw(f: Dictionary, me: Dictionary, st: Dictionary, tm: float) -> Array:
+	var dfe: float = st["def"] * (1 + 0.04 * pe("stone") * me["stone"])
+	var d := maxi(1, roundi((f["atk"] * (0.85 + randf() * 0.3) - dfe * 0.5) * tm))
+	var crit := false
+	if f["tr"].has("duelist") and randf() < 0.2:
+		d = roundi(d * 1.7)
+		crit = true
+	return [d, crit]
+
+## Whether you dodge a strike of d: "shade", "wind", "dodge" or "".
+func foe_dodge(me: Dictionary, st: Dictionary, d: int) -> String:
+	if me["shd"] > 0:
+		me["shd"] -= 1
+		return "shade"
+	if pk("wind") and me["ws"] < pk("wind") and d > me["max"] * 0.15:
+		me["ws"] += 1
+		return "wind"
+	if randf() < st["dodge"]:
+		return "dodge"
+	return ""
+
+## What a dodge sets off. Returns a tag.
+func on_dodge(f: Dictionary, me: Dictionary, st: Dictionary, fo: Dictionary) -> String:
+	var t := ""
+	if pk("tempest"):
+		var l := roundi(st["atk"] * 0.8)
+		fo["hp"] = maxi(0, fo["hp"] - l)
+		t += " Lightning strikes back for %d." % l
+		if pk("maelstrom"):
+			heal(me, fo, f, ceili(l * 0.5))
+	if pk("swallow") and fo["hp"] > 0:
+		var c := bcap(f, fo, maxi(1, roundi(st["atk"] * 0.4 * pe("swallow"))), 0.15)
+		fo["hp"] = maxi(0, fo["hp"] - c)
+		t += " You cut back for %d." % c
+	if pk("cyclone"):
+		me["gust"] = 1
+	if pk("tailwind"):
+		heal(me, fo, f, ceili(me["max"] * 0.04 * pe("tailwind")))
+	if pk("blackwind"):
+		f["pz"] = mini(pz_cap(), int(f.get("pz", 0)) + 1)
+	return t
+
+## Your guards against a strike of d. Returns [damage, tag].
+func foe_guard(f: Dictionary, me: Dictionary, st: Dictionary, fo: Dictionary, d: int) -> Array:
+	var t := ""
+	me["fs"] += 1
+	if pk("discipline") and me["fs"] % (6 - pk("discipline")) == 0:
+		var c := bcap(f, fo, maxi(1, roundi(st["atk"] * 0.2 * pe("discipline"))), 0.15)
+		fo["hp"] = maxi(0, fo["hp"] - c)
+		return [0, " Parried! You strike back for %d." % c]
+	if pk("skin") and d < me["max"] * minf(0.25, 0.04 * pe("skin")):
+		return [0, " It glances off your scales."]
+	if pk("scales"):
+		var lost := floorf((1.0 - float(me["hp"]) / me["max"]) * 10.0)
+		d = maxi(1, roundi(d * (1 - minf(0.5, 0.01 * pe("scales") * lost))))
+	if pk("bedrock"):
+		d = mini(d, ceili(me["max"] * (0.35 - 0.05 * pk("bedrock"))))
+	if me["pg"] < pk("boulder"):
+		me["pg"] += 1
+		d = 0
+		t += " The mountain does not move."
+	if d > 0 and me["sh"] > 0:
+		var ab := mini(me["sh"], d)
+		me["sh"] -= ab
+		d -= ab
+		t += " The water shield takes %d." % ab
+		if me["sh"] <= 0 and pk("ripple"):
+			f["stun"] = 1
+			f["stx"] = "is knocked off balance by the ripple and loses the attack"
+			t += " The shield breaks in a ripple that knocks them off balance!"
+	if d > 0 and pk("vigor"):
+		var h := floori(d * minf(0.6, 0.12 * pe("vigor")))
+		d -= h
+		me["stag"] += h
+	if pk("stone"):
+		me["stone"] = mini(8 if pk("ironwill") else 5, me["stone"] + (2 if pk("mountain") else 1))
+	return [d, t]
+
+## After a foe's strike lands: the miasma, the serpent's coil and the moon's shadow. Returns a tag.
+func after_foe(f: Dictionary, me: Dictionary, st: Dictionary, fo: Dictionary) -> String:
+	var t := ""
+	if me["hp"] <= 0:
+		return t
+	if me["hp"] < me["max"] * 0.5:
+		me["low"] = 1
+	if pk("miasma") and int(f.get("pz", 0)) > 0 and int(f["pz"]) < pz_cap() and randf() < 0.2 * pe("miasma"):
+		f["pz"] = int(f["pz"]) + 1
+		t += " It breathes in the miasma: poison ×%d." % f["pz"]
+	if pk("coil") and not me["coil"] and me["hp"] < me["max"] * 0.5 and fo["hp"] > 0:
+		me["coil"] = 1
+		var c := bcap(f, fo, maxi(1, roundi(st["atk"] * 0.4 * pe("coil"))), 0.15)
+		fo["hp"] = maxi(0, fo["hp"] - c)
+		f["stun"] = 1
+		f["stx"] = "is caught in the serpent’s coils and loses the attack"
+		t += " The serpent coils and crushes for %d!" % c
+	if pk("shade") and not me["shdu"] and me["hp"] < me["max"] * 0.3:
+		me["shdu"] = 1
+		me["shd"] = pk("shade")
+		t += " You slip into the moon’s shadow."
+	return t
+
 ## Most poison stacks a foe can carry.
 func pz_cap() -> int:
 	return 10 if pk("plague") else (7 if pk("miresong") else 5)
@@ -465,7 +773,7 @@ func fr(f: Dictionary) -> int:
 
 func gold_mult() -> float:
 	var c: Dictionary = D.CL[S["cls"]]
-	return (c["gold"] + c.get("gpl", 0.0) * (S["lvl"] - 1)) * (1 + 0.1 * pe("fortune") + 0.05 * pe("harvest") + 0.1 * lg("gold") + 0.25 * pk("windfall") + 0.3 * pk("goldhearth") + 0.2 * pk("foxtrick")) * (1 + ab_s("gold")) * (1 - 0.15 * cu("gold")) * (1 + 0.1 * ring(4))
+	return (c["gold"] + c.get("gpl", 0.0) * (S["lvl"] - 1)) * (1 + 0.1 * lg("gold") + 0.25 * pk("windfall") + 0.3 * pk("goldhearth") + 0.2 * pk("foxtrick")) * (1 + ab_s("gold")) * (1 - 0.15 * cu("gold")) * (1 + 0.1 * ring(4))
 
 ## Income multiplier for a student at level n: x2 at each MS milestone, then x4 every 25 levels from 200
 ## (x10 at each thousand), as heroes level in Clicker Heroes.
@@ -500,7 +808,7 @@ func gps() -> float:
 	for i in D.DB.size():
 		var n := djn(i)
 		t += D.DB[i][2] * n * dmul(n)
-	return t * D.CL[S["cls"]].get("idle", 1.0) * (1 + 0.1 * lg("idle") + 0.15 * pe("dojo") + 0.5 * pk("garrison"))
+	return t * D.CL[S["cls"]].get("idle", 1.0) * (1 + 0.1 * lg("idle") + 0.5 * pk("garrison"))
 
 ## Tap gold at Sharper Focus level t: 0.1 base, +0.5 per level, doubled every 5 levels, then your gold bonuses.
 func tap_at(tl: int) -> float:
@@ -530,18 +838,24 @@ func lockd(i: int) -> bool:
 ## A chest costs its base price, rising 6% a stage, plus some minutes of what your dojo earns
 ## (D.CHT seconds), so a big dojo never makes chests cheap.
 func cprice(i: int) -> int:
-	return roundi((D.CH[i]["p"] * (1 + 0.1 * S["st"]) * pow(D.CHG, S["st"] - 1) + D.CHT[i] * gps()) * (1.25 if S["asc"] >= 6 else 1.0) * (1 - minf(0.5, 0.06 * pe("tithe"))) * (1 + 0.3 * cu("chest")))
+	return roundi((D.CH[i]["p"] * (1 + 0.1 * S["st"]) * pow(D.CHG, S["st"] - 1) + D.CHT[i] * gps()) * (1.25 if S["asc"] >= 6 else 1.0) * (1 + 0.3 * cu("chest")))
 
 ## A full heal costs a base that rises with stage and level, plus some seconds of dojo income
 ## that also grow with your level.
+## Seconds of dojo income that grow 10% a level, the same way the healing price grows.
+## Bribes, scouts, the temple, the merchant, the forge, retainers and road events all add
+## some of this, so they stay worth thinking about however big the dojo gets.
+func gsec(sec: float) -> float:
+	return sec * (1 + D.HLL / D.HLT * S["lvl"]) * gps()
+
 func hcost() -> int:
-	return roundi(((10 + 5.7 * S["st"]) * 1.2 + 4 * S["lvl"] + (D.HLT + D.HLL * S["lvl"]) * gps()) * (1 - minf(0.6, 0.15 * pe("bale"))) * (1 + 0.5 * cu("heal")))
+	return roundi(((10 + 5.7 * S["st"]) * 1.2 + 4 * S["lvl"] + (D.HLT + D.HLL * S["lvl"]) * gps()) * (1 + 0.5 * cu("heal")))
 
 func rg(f: Dictionary) -> int:
 	return roundi((11 + 4 * f["z"]) * f["rm"] * gold_mult())
 
 func rx(f: Dictionary) -> int:
-	return roundi((12 + 5 * f["z"]) * f["rm"] * (1 + 0.2 * pe("scholar") + 0.12 * pe("harvest")) * (1 + ab_s("wis")))
+	return roundi((12 + 5 * f["z"]) * f["rm"] * (1 + ab_s("wis")))
 
 func ab_val(k: String, r: int) -> float:
 	match k:
@@ -596,18 +910,18 @@ func stats() -> Dictionary:
 	var hp: float = 60 + 10 * L + c["ph"] * L + gs("h")
 	var atk: float = 6 + 1.6 * L + c["pa"] * L + gs("v")
 	var df: float = 2 + 0.7 * L + gs("d")
-	hp *= c["hp"] * (1 + 0.1 * pe("vigor") + 0.05 * pe("hearth") + 0.04 * pe("bedrock") + 0.05 * lg("hp") + 0.25 * pk("maelstrom") + 0.2 * pk("deeproot") + 0.1 * ring(0) + 0.05 * ring(4))
-	atk *= c["atk"] * (1 + 0.08 * pe("edge") + 0.06 * pe("swallow") + 0.05 * pe("hearth") + 0.05 * lg("dmg") + 0.1 * pk("garrison") + 0.15 * pk("bloodmoon") + 0.1 * pk("goldhearth") + 0.1 * ring(2) + 0.05 * ring(4))
-	df *= c["def"] * (1 + 0.08 * pe("skin") + 0.06 * pe("discipline") + 0.06 * pe("bedrock"))
-	var crit: float = c["crit"] + 0.1 * pe("eagle")
-	var leech: float = 0.1 * pe("blood") * (2 if pk("radiance") else 1)
-	var pierce: float = 0.06 * pe("breaker") + 0.03 * pe("discipline")
+	hp *= c["hp"] * (1 + 0.05 * lg("hp") + 0.25 * pk("maelstrom") + 0.2 * pk("deeproot") + 0.1 * ring(0) + 0.05 * ring(4))
+	atk *= c["atk"] * (1 + 0.05 * lg("dmg") + 0.1 * pk("garrison") + 0.15 * pk("bloodmoon") + 0.1 * pk("goldhearth") + 0.1 * ring(2) + 0.05 * ring(4))
+	df *= c["def"]
+	var crit: float = c["crit"]
+	var leech: float = 0.0
+	var pierce: float = 0.0
 	crit += ab_s("crit")
 	if cu("crit"):
 		crit *= 0.5
 	leech += ab_s("leech") + 0.03 * ring(1)
 	pierce += ab_s("pierce")
-	return {"hp": roundi(hp), "atk": roundi(atk), "def": roundi(df), "crit": crit, "leech": leech, "pierce": pierce, "dodge": minf(0.35, ab_s("dodge") + 0.04 * ring(3) + 0.02 * pe("swallow") + 0.03 * pe("shade") + 0.08 * pk("foxtrick"))}
+	return {"hp": roundi(hp), "atk": roundi(atk), "def": roundi(df), "crit": crit, "leech": leech, "pierce": pierce, "dodge": minf(0.35, ab_s("dodge") + 0.04 * ring(3) + 0.08 * pk("foxtrick"))}
 
 # ---------- items ----------
 var _idc := 0
@@ -653,8 +967,16 @@ func ab_txt(it: Dictionary) -> String:
 		a.append("%s %d%%" % [kw(k), roundi(ab_v(it, k) * 100)])
 	return ", ".join(a)
 
+## How many times a bronze chest costs now compared with stage 1 (its stage growth plus the dojo part).
+func chest_scale() -> float:
+	var c0: float = D.CH[0]["p"]
+	return (c0 * (1 + 0.1 * S["st"]) * pow(D.CHG, S["st"] - 1) + D.CHT[0] * gps()) / (c0 * 1.1)
+
+## An item sells for its rarity's base price, grown as chest prices grow, and less if it was found
+## many levels ago, so selling keeps pace with what chests cost.
 func sell_v(it: Dictionary) -> int:
-	return roundi(D.SELLB[it["r"]] * (1 + 0.15 * it["l"]) * (1 + 0.25 * int(it.get("f", 0))))
+	var lv := clampf((1 + 0.15 * it["l"]) / (1 + 0.15 * S["lvl"]), 0.4, 1.0)
+	return maxi(1, roundi(D.SELLB[it["r"]] * 0.4 * chest_scale() * lv * (1 + 0.25 * int(it.get("f", 0)))))
 
 func dv(a, b) -> String:
 	var d = a - b
@@ -740,10 +1062,10 @@ func fmax(it: Dictionary) -> int:
 	return 3 + int(it["r"])
 
 func fcost(it: Dictionary) -> int:
-	return roundi(D.SELLB[it["r"]] * 3 * (1 + 0.15 * it["l"]) * pow(1.6, int(it.get("f", 0))) * asc_p() * (1.5 if cu("forge") else 1.0))
+	return roundi((D.SELLB[it["r"]] * 3 * (1 + 0.15 * it["l"]) + gsec(4 + 4 * it["r"])) * pow(1.6, int(it.get("f", 0))) * asc_p() * (1.5 if cu("forge") else 1.0))
 
 func rcost(it: Dictionary) -> int:
-	return roundi(D.SELLB[it["r"]] * 2 * (1 + 0.15 * it["l"]) * pow(1.3, int(it.get("rf", 0))) * asc_p() * (1.5 if cu("forge") else 1.0))
+	return roundi((D.SELLB[it["r"]] * 2 * (1 + 0.15 * it["l"]) + gsec(3 + 3 * it["r"])) * pow(1.3, int(it.get("rf", 0))) * asc_p() * (1.5 if cu("forge") else 1.0))
 
 ## Keeps the same share of health when gear changes.
 func keep_hp(f: Callable) -> void:
@@ -787,13 +1109,13 @@ func sc_n() -> int:
 	return int(S.get("sc", 0)) if int(S.get("scs", -1)) == int(S["st"]) else 0
 
 func scost() -> int:
-	return roundi((20 + 9 * S["st"]) * gold_mult() * pow(1.5, sc_n()) * (1 - rt_v("shiS")))
+	return roundi(((20 + 9 * S["st"]) * gold_mult() + gsec(8)) * pow(1.5, sc_n()) * (1 - rt_v("shiS")))
 
 func bcost(f: Dictionary) -> int:
-	return roundi(rg(f) * (2.0 if f["b"] else 0.8))
+	return roundi(rg(f) * (2.0 if f["b"] else 0.8) + gsec(30.0 if f["b"] else 12.0))
 
 func pcost(f: Dictionary) -> int:
-	return roundi(rg(f) * 1.5)
+	return roundi(rg(f) * 1.5 + gsec(20))
 
 func scout() -> String:
 	var c := scost()
@@ -833,7 +1155,7 @@ func pay_off() -> String:
 
 # ---------- the temple ----------
 func tcost_t() -> int:
-	return roundi(120 * pow(1.55, int(S.get("tp", 0))) * (1 + 0.12 * S["st"]) * asc_p())
+	return roundi((120 * (1 + 0.12 * S["st"]) + gsec(25)) * pow(1.55, int(S.get("tp", 0))) * asc_p())
 
 func t_hon() -> int:
 	return maxi(1, roundi((2 + S["st"] / 5.0) * (1 + 0.25 * S["asc"])))
@@ -862,7 +1184,7 @@ func mi_get() -> Dictionary:
 	return S["mi"]
 
 func mi_p() -> int:
-	return roundi(D.SELLB[mi_get()["r"]] * 10 * (1 + 0.1 * S["st"]) * asc_p())
+	return roundi((D.SELLB[mi_get()["r"]] * 10 * (1 + 0.1 * S["st"]) + gsec(10 + 8 * mi_get()["r"])) * asc_p())
 
 func tr_txt(f: Dictionary) -> String:
 	var w := []
@@ -975,6 +1297,13 @@ func _new_riv() -> Array:
 func roll_chest(ci: int) -> Array:
 	var c: Dictionary = D.CH[ci]
 	var got := []
+	# Lucky Charm: every fifth chest (fourth at II, third at III) lifts each item one rarity
+	var bless := false
+	if pk("luck"):
+		S["lch"] = int(S.get("lch", 0)) + 1
+		if int(S["lch"]) >= 6 - pk("luck"):
+			S["lch"] = 0
+			bless = true
 	for k in 4:
 		var t := rnd(1, 100)
 		var r := 0
@@ -984,12 +1313,14 @@ func roll_chest(ci: int) -> Array:
 			if t <= s:
 				r = j
 				break
-		if r < 5 and randf() < 0.1 * pe("luck") + 0.15 * pk("windfall"):
+		if r < 5 and randf() < 0.15 * pk("windfall"):
+			r += 1
+		if bless and r < 5:
 			r += 1
 		var slot = pick(["w", "a"]) if k == 0 else (pick(["k", "o"]) if k == 1 else pick(D.SLOTS))
 		var it := gen(r, slot, S["lvl"])
 		S["inv"].append(it)
-		got.append({"it": it, "r": r})
+		got.append({"it": it, "r": r, "bl": bless})
 	return got
 
 # ---------- boons ----------
@@ -1060,7 +1391,7 @@ func ev_g() -> int:
 	return roundi((11 + 5.7 * S["st"]) * gold_mult())
 
 func ev_x() -> int:
-	return roundi((12 + 7 * S["st"]) * (1 + 0.2 * pe("scholar") + 0.12 * pe("harvest")) * (1 + ab_s("wis")))
+	return roundi((12 + 7 * S["st"]) * (1 + ab_s("wis")))
 
 func add_xp(x: int) -> String:
 	S["xp"] += x
@@ -1093,9 +1424,9 @@ func ev_hurt(p: float) -> int:
 
 func ev_cost(k: String, i: int) -> int:
 	match [k, i]:
-		["monk", 0], ["kitsune", 0], ["ronin", 0]: return ceili(ev_g() / 2.0)
-		["dice", 0], ["dice", 1], ["smith", 0]: return ev_g()
-		["tea", 0]: return ceili(ev_g() / 4.0)
+		["monk", 0], ["kitsune", 0], ["ronin", 0]: return ceili(ev_g() / 2.0 + gsec(6))
+		["dice", 0], ["dice", 1], ["smith", 0]: return ceili(ev_g() + gsec(12))
+		["tea", 0]: return ceili(ev_g() / 4.0 + gsec(3))
 		["merchant", 0]: return mi_p()
 	return 0
 
@@ -1246,6 +1577,34 @@ func win_fight(me_hp: int, f: Dictionary, st: Dictionary) -> String:
 		S["hp"] = mini(st["hp"], S["hp"] + ceili(st["hp"] * rt_v("chuH")))
 	var g := roundi(rg(f) * (1 + rt_v("chuG")))
 	var xp := rx(f)
+	# kago that act when a duel is won
+	var kn := []
+	if pk("fortune") and randf() < minf(0.6, 0.12 * pe("fortune")):
+		g *= 2
+		kn.append("A gold koban turns up in the dust: double gold!")
+	if pk("harvest") and me_hp < st["hp"] * (0.4 if pk("harvest") >= 2 else 0.25):
+		g *= 2
+		xp *= 2
+		kn.append("Night Harvest: a narrow win pays double.")
+	if pk("scholar"):
+		var sk: String = ("b%d" % int(f.get("bi", 0))) if f.get("b") else str(f.get("fid", f.get("n", "")))
+		if not S.has("sch") or not (S["sch"] is Dictionary):
+			S["sch"] = {}
+		if not S["sch"].has(sk):
+			S["sch"][sk] = 1
+			xp = roundi(xp * (1 + pe("scholar")))
+			kn.append("Scholar of War: a new kind of rival studied.")
+	if pk("dojo"):
+		var dg := roundi(15 * pe("dojo") * gps())
+		if dg > 0:
+			g += dg
+			kn.append("Your students cheer: +%s gold." % fmt(dg))
+	if pk("bale") and int(S.get("rice", 0)) < pk("bale"):
+		S["rice"] = int(S.get("rice", 0)) + 1
+	if pk("rot") and int(f.get("pz", 0)) > 0:
+		S["rot"] = mini(pz_cap(), floori(int(f["pz"]) * pe("rot") / 3.0))
+	if pk("resolve"):
+		S["dawn"] = 0 if f.get("_low", 0) else 1
 	S["xp"] += xp
 	S["gold"] += g
 	S["gd"] = int(S.get("gd", 0)) + g
@@ -1261,6 +1620,8 @@ func win_fight(me_hp: int, f: Dictionary, st: Dictionary) -> String:
 	if pk("resolve"):
 		S["hp"] = mini(st["hp"], S["hp"] + ceili(st["hp"] * 0.15 * pe("resolve") * (2 if pk("moonveil") else 1)))
 	var msg := "[b]Victory.[/b] You defeated %s. This duel won you %s gold and %s XP." % [f["n"], fmt(g), fmt(xp)]
+	for t in kn:
+		msg += "\n" + t
 	if f.get("b") and int(f.get("s", 0)) == D.NS:
 		msg += "\nAcross the whole climb your duels won you %s gold." % fmt(int(S["gd"]))
 	var up := false
@@ -1396,7 +1757,7 @@ func rt_desc(k: String, L: int) -> String:
 	return ""
 
 func rt_base() -> float:
-	return (90 + 18 * S["st"]) * gold_mult() * asc_p()
+	return ((90 + 18 * S["st"]) * gold_mult() + gsec(30)) * asc_p()
 
 func rt_hire() -> int:
 	return roundi(rt_base() * (1.6 if rt_n() > 0 else 1.0))

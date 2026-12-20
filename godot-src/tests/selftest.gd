@@ -464,6 +464,17 @@ func run(main) -> void:
 		m.perk_pick("")
 		await wait(1.3)
 		await shot("kago_pick")
+		# a plain kago that completes a legendary with one you carry glows brighter
+		G.S["pk"]["edge"] = 1
+		G.S["pk"].erase("blood")
+		G.S["pend"] = 1
+		G.S["off"] = ["blood", "storm", "wind"]
+		print("LINK opens ", G.opens("blood"), " links edge ", G.links("edge"))
+		if G.opens("blood").is_empty():
+			errs.append("kago link")
+		m.perk_pick("")
+		await wait(1.3)
+		await shot("kago_link")
 		G.S["pend"] = 0
 		G.S["off"] = null
 	m.create_screen()

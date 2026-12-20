@@ -1,6 +1,6 @@
 extends RefCounted
 ## Balance simulator (not exported). Plays many runs with a simple bot and prints how far they get.
-## Run: godot --headless --path . -- --sim [--n=200] [--asc=0] [--leg=0] [--t=40] [--wait=0] [--cu=hp:1,atk:2] [--each]
+## Run: godot --headless --path . -- --sim [--ban=dojo,luck] [--n=200] [--asc=0] [--leg=0] [--t=40] [--wait=0] [--cu=hp:1,atk:2] [--each]
 ## --each runs one batch with no curses, then one per curse rank alone, and prints how much each
 ## curse cuts the clear rate and the stages reached, for setting heat.
 ## The duel is a copy of main.gd's _hit without the pictures; keep them in step.
@@ -112,7 +112,7 @@ func one(cus: Dictionary) -> Dictionary:
 			for i in R.size():
 				var w := 0
 				for j in 3:
-					if duel(R[i], st) > 0:
+					if duel(R[i], st, true) > 0:
 						w += 1
 				if w >= 3:
 					best = i
@@ -137,6 +137,8 @@ func one(cus: Dictionary) -> Dictionary:
 func pick_kago() -> void:
 	var S = G.S
 	var off: Array = G.offers()
+	for k in arg("ban", "").split(",", false):
+		off.erase(k)
 	if off.is_empty():
 		S["pend"] = 0
 		return
@@ -160,10 +162,12 @@ func spend() -> void:
 	var S = G.S
 	var st := G.stats()
 	# rest first, heal if still low
-	var p: float = (0.2 if S["asc"] >= 4 else 0.3) + 0.2 * G.pe("meditate")
+	var p: float = 0.2 if S["asc"] >= 4 else 0.3
 	if S["rest"] and not G.cu("rest") and S["hp"] < st["hp"]:
 		S["hp"] = mini(st["hp"], S["hp"] + ceili(st["hp"] * p))
 		S["rest"] = 0
+		if G.pk("meditate"):
+			S["calm"] = 1
 	if S["hp"] < st["hp"] * 0.6 and S["gold"] >= G.hcost():
 		S["gold"] -= G.hcost()
 		S["hp"] = st["hp"]
@@ -210,22 +214,29 @@ func spend() -> void:
 		S["tl"] += 1
 
 ## One duel without pictures. Returns your health left (0 if you fell).
-func duel(f0: Dictionary, st: Dictionary) -> int:
+func duel(f0: Dictionary, st: Dictionary, trial := false) -> int:
+	var keep := {}
+	for k in ["rice", "rot", "calm", "dawn"]:
+		keep[k] = G.S.get(k, 0)
+	var r := _duel(f0, st)
+	if trial:
+		for k in keep:
+			G.S[k] = keep[k]
+	return r
+
+func _duel(f0: Dictionary, st: Dictionary) -> int:
 	var f: Dictionary = f0.duplicate(true)
 	f["used"] = 0
-	var me := {"hp": maxi(1, G.S["hp"]), "max": st["hp"], "rage": 0, "used": 0, "sh": 0, "stone": 2 if G.pk("riverstone") else 0, "pg": 0, "moon": 0, "gust": 0, "molt": 0, "bm": 0}
-	if G.pk("mist"):
-		me["sh"] = ceili(st["hp"] * 0.1 * G.pe("mist") * (2 if G.pk("steamveil") else 1))
-	if G.pk("dawnlight"):
-		me["hp"] = mini(me["max"], me["hp"] + ceili(st["hp"] * 0.06 * G.pe("dawnlight") * (2 if G.pk("deeproot") else 1)))
-	if G.pk("nightshade"):
-		f["pz"] = maxi(int(f.get("pz", 0)), G.pk("nightshade"))
+	var me := G.duel_me(st)
 	var fo := {"hp": f["hp"], "max": f["hp"]}
-	var tm: float = (1 - minf(0.5, 0.04 * G.pe("scales"))) * (0.88 if G.pk("orochi") else 1.0)
+	G.duel_open(f, me, fo, st)
+	var tm: float = 0.88 if G.pk("orochi") else 1.0
 	var turn := 0
 	while me["hp"] > 0 and fo["hp"] > 0 and turn < 300:
 		hit((turn + (1 if f.get("amb", 0) or G.cu("first") else 0)) % 2 == 0, f, st, me, fo, tm, turn)
 		turn += 1
+	if me["hp"] > 0:
+		f0["_low"] = me["low"] or me["hp"] < me["max"] * 0.5
 	return me["hp"]
 
 func hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictionary, tm: float, turn: int) -> void:
@@ -234,72 +245,21 @@ func hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Diction
 	var crit := false
 	var pk := func(k): return G.pk(k)
 	var pe := func(k): return G.pe(k)
-	if is_me and pk.call("tide") and me["hp"] < me["max"]:
-		me["hp"] = mini(me["max"], me["hp"] + ceili(me["max"] * (0.02 * pe.call("tide") * (2 if pk.call("moontide") else 1) + (0.01 * int(f.get("pz", 0)) if pk.call("miresong") else 0.0))))
 	if is_me:
-		var fdef: float = f["def"] * (0.75 if pk.call("ashfall") and int(f.get("bn", 0)) > 0 else 1.0)
-		d = maxi(1, roundi(st["atk"] * (0.85 + randf() * 0.3) - fdef * (1 - minf(0.8, st["pierce"])) * 0.5))
-		if randf() < st["crit"]:
-			d = roundi(d * (1.8 + 0.2 * pe.call("spark")))
-			crit = true
-		if pk.call("draw") and turn == 0:
-			d *= 3 if pk.call("thunderdraw") else 2
-			if pk.call("thunderdraw") and not crit:
-				d = roundi(d * 1.8)
-				crit = true
-		if pk.call("radiance") and me["hp"] > me["max"] * 0.7:
-			d = roundi(d * 1.15)
-		if me["rage"] and pk.call("rage"):
-			d = roundi(d * (1 + 0.25 * pe.call("rage")))
-			me["rage"] = 0
-		if pk.call("thun") and randf() < 0.12 * pe.call("thun") + (0.1 if pk.call("tempest") else 0.0):
-			var l := roundi(st["atk"] * 0.5 * (1 + 0.25 * pe.call("storm")))
-			d += l
-			if pk.call("thunderbrand"):
-				f["bn"] = 3
-			if pk.call("venomstorm"):
-				f["pz"] = mini(G.pz_cap(), int(f.get("pz", 0)) + 2)
-			if pk.call("maelstrom"):
-				me["hp"] = mini(me["max"], me["hp"] + ceili(l * 0.5))
-		if pk.call("blaze") and int(f.get("bn", 0)) > 0:
-			d = roundi(d * (1 + 0.1 * pe.call("blaze")))
-		if pk.call("sunforge") and int(f.get("bn", 0)) > 0:
-			d = roundi(d * 1.2)
-		if pk.call("quake"):
-			d += roundi(st["def"] * (0.25 if pk.call("ashfall") else 0.15) * pe.call("quake"))
-		if pk.call("rotting") and int(f.get("pz", 0)) > 0:
-			d = roundi(d * (1 + 0.04 * pe.call("rotting") * int(f["pz"])))
-		if pk.call("landslide") and me["stone"] > 0:
-			d = roundi(d * (1 + (0.03 * pe.call("landslide") + (0.02 if pk.call("ironwill") else 0.0)) * me["stone"]))
-		if pk.call("valour") and f["b"]:
-			d = roundi(d * (1 + 0.12 * pe.call("valour")))
-		if pk.call("steamveil") and me["sh"] > 0:
-			d = roundi(d * 1.2)
-		if pk.call("seaserpent") and me["hp"] < me["max"] * 0.5:
-			d = roundi(d * 1.25)
-		if me["bm"]:
-			d *= 2
-		if me["gust"]:
-			d = roundi(d * 1.4)
-			me["gust"] = 0
-		if f["b"]:
-			d = mini(d, ceili(fo["max"] * 0.3))
+		G.my_turn_start(me)
+	if is_me and pk.call("tide") and me["hp"] < me["max"]:
+		G.heal(me, fo, f, ceili(me["max"] * (0.02 * pe.call("tide") * (2 if pk.call("moontide") else 1) + (0.01 * int(f.get("pz", 0)) if pk.call("miresong") else 0.0))))
+	if is_me:
+		var ms: Array = G.my_strike(f, me, st, fo, turn == 0)
+		d = ms[0]
+		crit = ms[1]
 	else:
-		var dot := 0
-		if int(f.get("pz", 0)) > 0:
-			dot += ceili(fo["max"] * 0.02 * f["pz"] * (1 + 0.35 * pe.call("rot")) * (0.5 if f["b"] else 1.0))
-		if int(f.get("bn", 0)) > 0:
-			var bz := maxi(1, roundi(st["atk"] * 0.25 * (1 + 0.3 * pe.call("kindle")) * (2 if pk.call("pyre") else 1) * (1.5 if pk.call("thunderbrand") else 1.0)))
-			dot += bz
-			f["bn"] -= 1
-			if pk.call("sunforge") and me["hp"] < me["max"]:
-				me["hp"] = mini(me["max"], me["hp"] + ceili(bz * 0.5))
-		if dot > 0:
-			fo["hp"] = maxi(0, fo["hp"] - dot)
-			if fo["hp"] <= 0:
-				return
+		G.dot_tick(f, me, st, fo)
+		if fo["hp"] <= 0:
+			return
 		if int(f.get("stun", 0)) > 0:
 			f["stun"] = 0
+			f.erase("stx")
 			return
 		if f["b"] and not f.get("en", 0) and fo["hp"] < fo["max"] * 0.5:
 			f["en"] = 1
@@ -308,41 +268,16 @@ func hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Diction
 			return
 		if pk.call("blackwind") and int(f.get("pz", 0)) > 0 and randf() < 0.08:
 			return
-		if pk.call("smoke") and int(f.get("bn", 0)) > 0 and randf() < 0.08 * pe.call("smoke"):
+		if f.get("blind", 0):
+			f["blind"] = 0
 			return
-		if randf() < 0.07 * pe.call("wind") + st["dodge"]:
-			if pk.call("tempest"):
-				var l := roundi(st["atk"] * 0.8)
-				fo["hp"] = maxi(0, fo["hp"] - l)
-				if pk.call("maelstrom"):
-					me["hp"] = mini(me["max"], me["hp"] + ceili(l * 0.5))
-			if pk.call("cyclone"):
-				me["gust"] = 1
-			if pk.call("tailwind") and me["hp"] < me["max"]:
-				me["hp"] = mini(me["max"], me["hp"] + ceili(me["max"] * 0.04 * pe.call("tailwind")))
-			if pk.call("blackwind"):
-				f["pz"] = mini(G.pz_cap(), int(f.get("pz", 0)) + 1)
+		var fr: Array = G.foe_raw(f, me, st, tm)
+		d = fr[0]
+		crit = fr[1]
+		if G.foe_dodge(me, st, d) != "":
+			G.on_dodge(f, me, st, fo)
 			return
-		var dfe: float = st["def"] * (1 + 0.04 * pe.call("stone") * me["stone"])
-		d = maxi(1, roundi((f["atk"] * (0.85 + randf() * 0.3) - dfe * 0.5) * tm))
-		if f["tr"].has("duelist") and randf() < 0.2:
-			d = roundi(d * 1.7)
-			crit = true
-		if int(f.get("pz", 0)) > 0 and pk.call("miasma"):
-			d = maxi(1, roundi(d * (1 - minf(0.5, 0.06 * pe.call("miasma")))))
-		if pk.call("coil") and me["hp"] < me["max"] * 0.5:
-			d = maxi(1, roundi(d * (1 - minf(0.5, 0.06 * pe.call("coil")))))
-		if me["pg"] < pk.call("boulder"):
-			me["pg"] += 1
-			d = 0
-		if d > 0 and me["sh"] > 0:
-			var ab := mini(me["sh"], d)
-			me["sh"] -= ab
-			d -= ab
-			if me["sh"] <= 0 and pk.call("ripple"):
-				f["stun"] = 1
-		if pk.call("stone"):
-			me["stone"] = mini(8 if pk.call("ironwill") else 5, me["stone"] + (2 if pk.call("mountain") else 1))
+		d = G.foe_guard(f, me, st, fo, d)[0]
 	tgt["hp"] = maxi(0, tgt["hp"] - d)
 	if is_me and tgt["hp"] <= 0 and f["tr"].has("standfast") and not f["used"]:
 		f["used"] = 1
@@ -360,10 +295,8 @@ func hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Diction
 		me["hp"] = maxi(0, me["hp"] - maxi(1, roundi(f["atk"] / 2.0)))
 	if not is_me and me["hp"] > 0 and pk.call("kaeshi") and randf() < 0.2 * pe.call("kaeshi") + (0.2 if pk.call("orochi") else 0.0):
 		fo["hp"] = maxi(0, fo["hp"] - maxi(1, roundi(st["atk"] / 2.0)))
-	if is_me and st["leech"]:
-		me["hp"] = mini(me["max"], me["hp"] + ceili(d * st["leech"]))
-	if is_me and crit and pk.call("flare"):
-		me["hp"] = mini(me["max"], me["hp"] + ceili(me["max"] * 0.03 * pe.call("flare")))
+	if is_me:
+		G.after_me(f, me, st, fo, d, crit)
 	if not is_me and pk.call("molt") and not me["molt"] and me["hp"] > 0 and me["hp"] < me["max"] * 0.3:
 		me["molt"] = 1
 		me["hp"] = mini(me["max"], me["hp"] + ceili(me["max"] * 0.15 * pe.call("molt")))
@@ -372,9 +305,10 @@ func hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Diction
 			if int(f.get("pz", 0)) < G.pz_cap():
 				f["pz"] = int(f.get("pz", 0)) + 1
 		if (pk.call("ember") and randf() < 0.15 * pe.call("ember")) or (crit and pk.call("pyre")):
-			f["bn"] = 3
+			G.ignite(f, me, 3)
 		if pk.call("under") and not int(f.get("stun", 0)) and randf() < (0.15 * pe.call("under") + (0.02 * me["stone"] if pk.call("riverstone") else 0.0)) * (2 if pk.call("seaserpent") else 1):
 			f["stun"] = 1
+			f.erase("stx")
 			if pk.call("current"):
 				fo["hp"] = maxi(0, fo["hp"] - maxi(1, roundi(st["atk"] * 0.3 * pe.call("current"))))
 		if pk.call("gale") and randf() < 0.15 * pe.call("gale") * (2 if pk.call("cyclone") else 1):
@@ -387,3 +321,5 @@ func hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Diction
 	if not is_me and pk.call("moontide") and not me["moon"] and me["hp"] > 0 and me["hp"] < me["max"] * 0.3:
 		me["moon"] = 1
 		me["sh"] += ceili(me["max"] * 0.25)
+	if not is_me:
+		G.after_foe(f, me, st, fo)

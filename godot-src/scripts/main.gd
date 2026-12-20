@@ -577,7 +577,7 @@ func tab_q() -> void:
 		S["riv"] = G.new_riv()
 	var R: Array = S["riv"]
 	var amb: bool = int(R[0].get("amb", 0)) == 1
-	var p: float = (0.2 if S["asc"] >= 4 else 0.3) + 0.2 * G.pe("meditate")
+	var p: float = (0.2 if S["asc"] >= 4 else 0.3)
 	var c := card()
 	var h := hrow(c, 14)
 	var pv := portrait(h, 70)
@@ -606,7 +606,9 @@ func tab_q() -> void:
 		var m: int = st["hp"]
 		S["hp"] = mini(m, S["hp"] + ceili(m * p))
 		S["rest"] = 0
-		ui("You rest and recover some health."), "", no_rest or not (S["rest"] and S["hp"] < st["hp"] and not amb))
+		if G.pk("meditate"):
+			S["calm"] = 1
+		ui("You rest and recover some health." + (" Your breath is calm for the next duel." if G.pk("meditate") else "")), "", no_rest or not (S["rest"] and S["hp"] < st["hp"] and not amb))
 	if str(S.get("ev", "")) != "" and D.EV.has(S["ev"]):
 		ev_card()
 		return
@@ -883,9 +885,11 @@ func _auto_next() -> void:
 	var st := G.stats()
 	var amb: bool = int(R[0].get("amb", 0)) == 1
 	if S["hp"] < st["hp"] * 0.6 and S["rest"] and not G.cu("rest") and not amb:
-		var p: float = (0.2 if S["asc"] >= 4 else 0.3) + 0.2 * G.pe("meditate")
+		var p: float = (0.2 if S["asc"] >= 4 else 0.3)
 		S["hp"] = mini(st["hp"], S["hp"] + ceili(st["hp"] * p))
 		S["rest"] = 0
+		if G.pk("meditate"):
+			S["calm"] = 1
 		G.save()
 	if S["hp"] < st["hp"] * 0.35:
 		auto_tag = ""
@@ -1260,8 +1264,8 @@ func tab_h() -> void:
 	gr.add_theme_constant_override("h_separation", 16)
 	ac.add_child(gr)
 	for pr in [["Health", "%d / %d" % [S["hp"], st["hp"]]], ["Attack", str(st["atk"])], ["Defence", str(st["def"])], ["Critical chance", "%d%%" % roundi(st["crit"] * 100)],
-			["Lifesteal", "%d%%" % roundi(st["leech"] * 100)], ["Armour piercing", "%d%%" % roundi(st["pierce"] * 100)], ["Evasion", "%d%%" % roundi((st["dodge"] + 0.07 * G.pe("wind")) * 100)],
-			["Healing after a win", "%d%%" % roundi(G.ab_s("mend") * 100)], ["XP bonus", "+%d%%" % roundi(((1 + 0.2 * G.pe("scholar") + 0.12 * G.pe("harvest")) * (1 + G.ab_s("wis")) - 1) * 100)], ["Gold bonus", "%+d%%" % roundi((G.gold_mult() - 1) * 100)],
+			["Lifesteal", "%d%%" % roundi(st["leech"] * 100)], ["Armour piercing", "%d%%" % roundi(st["pierce"] * 100)], ["Evasion", "%d%%" % roundi(st["dodge"] * 100)],
+			["Healing after a win", "%d%%" % roundi(G.ab_s("mend") * 100)], ["XP bonus", "+%d%%" % roundi(G.ab_s("wis") * 100)], ["Gold bonus", "%+d%%" % roundi((G.gold_mult() - 1) * 100)],
 			["Power rating", str(G.pw(st["hp"], st["atk"], st["def"]))], ["Experience", "%d / %d" % [S["xp"], G.need()]]]:
 		lbl(gr, pr[0])
 		var v := Label.new()
@@ -1296,7 +1300,10 @@ func perk_cards() -> void:
 				t += "\n[i]%s[/i]" % mute(D.GODL[g])
 			for k in ks:
 				var r := G.pk(k)
-				t += "\n" + mute("%s%s%s — %s" % ["● " if r else "○ ", D.PK[k]["n"], (" " + D.RO[r] + ((" / " + D.RO[D.PK[k]["m"]]) if D.PK[k]["m"] > 1 else "")) if r else "", D.PK[k]["d"]])
+				var ln: Array = G.links(k)
+				var kt := "%s%s%s — %s" % ["● " if r else "○ ", D.PK[k]["n"], (" " + D.RO[r] + ((" / " + D.RO[D.PK[k]["m"]]) if D.PK[k]["m"] > 1 else "")) if r else "", D.PK[k]["d"]]
+				# kago joined to another in a legendary glow gold, so the pairs stand out
+				t += "\n" + ("[color=#ffe9a8][b]%s[/b][/color] [color=#ffd977]· linked: %s[/color]" % [kt, ", ".join(ln)] if ln.size() else mute(kt))
 			rt(c, t)
 	var lc := card()
 	sect(lc, "Legendary kago", "伝", "Take both kago a legendary needs and it can appear in your kago choices.")
@@ -1306,7 +1313,8 @@ func perk_cards() -> void:
 		var needs := []
 		for r in L["req"]:
 			needs.append(("● " if G.pk(r) else "○ ") + D.PK[r]["n"])
-		rt(lc, "[b]%s[/b] %s\n%s\n%s" % [L["n"], mute(D.GOD[L["g"][0]]["n"] + " + " + D.GOD[L["g"][1]]["n"]), mute(L["d"]), mute("Needs " + " and ".join(needs) + " · [b]" + st + "[/b]")])
+		var lit: bool = st != "Locked"
+		rt(lc, "[b]%s[/b] %s\n%s\n%s" % [G.col(L["n"], "#ffe9a8") if lit else L["n"], mute(D.GOD[L["g"][0]]["n"] + " + " + D.GOD[L["g"][1]]["n"]), mute(L["d"]), ("[color=#ffd977]Needs %s · [b]%s[/b][/color]" % [" and ".join(needs), st]) if lit else mute("Needs " + " and ".join(needs) + " · [b]" + st + "[/b]")])
 
 func perk_pick(msg: String) -> void:
 	var S = G.S
@@ -1706,13 +1714,15 @@ func kago_popup(offer: Array, on_pick: Callable, title := "The gods offer a bles
 		var L: Dictionary = D.LEGD[k] if is_l else D.PK[k]
 		var gs: Array = L["g"] if is_l else [L["g"]]
 		var gc := Color(D.GOD[gs[0]]["c"])
+		# a plain kago that would complete a legendary with one you carry glows brighter and breathes
+		var link: bool = not is_l and G.opens(k).size() > 0
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("#1d1210").lerp(gc, 0.12)
-		sb.border_color = Color("#ffd977") if is_l else gc.lightened(0.25)
-		sb.set_border_width_all(4 if is_l else 3)
+		sb.bg_color = Color("#1d1210").lerp(gc, 0.12).lerp(Color("#ffd977"), 0.1 if link else 0.0)
+		sb.border_color = Color("#ffd977") if is_l else (Color("#ffeeb0") if link else gc.lightened(0.25))
+		sb.set_border_width_all(5 if link else (4 if is_l else 3))
 		sb.set_corner_radius_all(12)
-		sb.shadow_color = Color(gc.lightened(0.2), 0.75)
-		sb.shadow_size = 14
+		sb.shadow_color = Color(1.0, 0.86, 0.45, 0.85) if link else Color(gc.lightened(0.2), 0.75)
+		sb.shadow_size = 22 if link else 14
 		sb.content_margin_left = 14
 		sb.content_margin_right = 14
 		sb.content_margin_top = 12
@@ -1721,6 +1731,10 @@ func kago_popup(offer: Array, on_pick: Callable, title := "The gods offer a bles
 		pn.add_theme_stylebox_override("panel", sb)
 		pn.mouse_filter = Control.MOUSE_FILTER_STOP
 		box.add_child(pn)
+		if link:
+			var pt := pn.create_tween().set_loops()
+			pt.tween_method(func(v: float): sb.shadow_size = roundi(v), 16.0, 34.0, 1.3).set_trans(Tween.TRANS_SINE)
+			pt.tween_method(func(v: float): sb.shadow_size = roundi(v), 34.0, 16.0, 1.3).set_trans(Tween.TRANS_SINE)
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 14)
 		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1889,8 +1903,16 @@ func buy(ci: int, n := 1) -> void:
 	var got := []
 	for i in n:
 		got.append_array(G.roll_chest(ci))
+	# Fox Tithe: now and then the fox slips the gold for a chest back
+	var back := 0
+	if G.pk("tithe"):
+		for i in n:
+			if randf() < minf(0.5, 0.08 * G.pe("tithe")):
+				back += G.cprice(ci)
+	S["gold"] += back
 	G.save()
-	open_chest(ci, got, func(): ui(), n)
+	var tmsg := ("The fox slips back the gold for %s: %s gold returned." % ["a chest" if back == G.cprice(ci) else "some chests", G.fmt(back)]) if back > 0 else ""
+	open_chest(ci, got, func(): ui(tmsg), n)
 
 ## Buttons to buy 1, 5, 10 or 25 of a chest. Several cost the same per chest as one.
 func buy_row(parent: Control, ci: int, alt := false) -> void:
@@ -2251,15 +2273,10 @@ func fight(i: int) -> void:
 		A.play("gong")
 	spd = int(G.M.get("spd", 1))
 	var st := G.stats()
-	var me := {"hp": maxi(1, S["hp"]), "max": st["hp"], "rage": 0, "used": 0, "sh": 0, "stone": 2 if G.pk("riverstone") else 0, "pg": 0, "moon": 0, "gust": 0, "molt": 0, "bm": 0}
-	if G.pk("mist"):
-		me["sh"] = ceili(st["hp"] * 0.1 * G.pe("mist") * (2 if G.pk("steamveil") else 1))
-	if G.pk("dawnlight"):
-		me["hp"] = mini(me["max"], me["hp"] + ceili(st["hp"] * 0.06 * G.pe("dawnlight") * (2 if G.pk("deeproot") else 1)))
-	if G.pk("nightshade"):
-		f["pz"] = maxi(int(f.get("pz", 0)), G.pk("nightshade"))
+	var me := G.duel_me(st)
 	var fo := {"hp": f["hp"], "max": f["hp"]}
-	var tm: float = (1 - minf(0.5, 0.04 * G.pe("scales"))) * (0.88 if G.pk("orochi") else 1.0)
+	var opening: Array = G.duel_open(f, me, fo, st)
+	var tm: float = 0.88 if G.pk("orochi") else 1.0
 	var turn := [0]
 	clear(true)
 	var top := hrow(card())
@@ -2311,7 +2328,7 @@ func fight(i: int) -> void:
 	var sf := rt(cf, "", 15)
 	if f.get("amb", 0):
 		sfs.border_color = Color("#c0241b")
-	var lg := lbl(ic, (("Ambush! Your shinobi saw it coming." if G.rt_l("shi") > 0 else "Ambush! %s strikes first." % f["n"])) if f.get("amb", 0) else "Steel is drawn.", "Mute")
+	var lg := lbl(ic, (("Ambush! Your shinobi saw it coming." if G.rt_l("shi") > 0 else "Ambush! %s strikes first." % f["n"])) if f.get("amb", 0) else ("Steel is drawn. " + " ".join(opening) if opening.size() else "Steel is drawn."), "Mute")
 	lg.custom_minimum_size.y = 48
 	fight_log = lg
 	await get_tree().process_frame
@@ -2335,6 +2352,10 @@ func fight(i: int) -> void:
 			a.append(G.col("Stone ×%d" % me["stone"], D.GOD["oya"]["c"]))
 		if me["gust"] > 0:
 			a.append(G.col("Gust", D.GOD["fuj"]["c"]))
+		if me["stag"] > 0:
+			a.append(G.col("Iron Body holds %d" % me["stag"], D.GOD["sus"]["c"]))
+		if me["shd"] > 0:
+			a.append(G.col("In shadow", D.GOD["tsu"]["c"]))
 		sm.text = " · ".join(a)
 		var b := []
 		if int(f.get("pz", 0)) > 0:
@@ -2343,6 +2364,10 @@ func fight(i: int) -> void:
 			b.append(G.col("Burning", D.GOD["kag"]["c"]))
 		if int(f.get("stun", 0)) > 0:
 			b.append(G.col("Off balance", D.GOD["sui"]["c"]))
+		if f.get("blind", 0):
+			b.append(G.col("Blinded", D.GOD["kag"]["c"]))
+		if float(f.get("crk", 0.0)) > 0:
+			b.append(G.col("Armour −%d%%" % roundi(100 * float(f["crk"])), D.GOD["hach"]["c"]))
 		sf.text = " · ".join(b)
 	bars.call()
 	var bd = boss_d(f)
@@ -2371,6 +2396,7 @@ func fight(i: int) -> void:
 	# during the closing animation keeps the win
 	var won_msg := ""
 	if me["hp"] > 0:
+		f["_low"] = me["low"] or me["hp"] < me["max"] * 0.5
 		won_msg = G.win_fight(me["hp"], f, st)
 	if bd:
 		await talk(stage, f, [bd["lose"] if me["hp"] > 0 else bd["win"]])
@@ -2402,82 +2428,37 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 	var tag := ""
 	var pk := func(k): return G.pk(k)
 	var pe := func(k): return G.pe(k)
+	if is_me:
+		var sg := G.my_turn_start(me)
+		if sg > 0:
+			FX.num(stage.fm, "−" + str(sg), Color("#c9a27a"))
+			bars.call()
 	if is_me and pk.call("tide") and me["hp"] < me["max"]:
-		var hl := ceili(me["max"] * (0.02 * pe.call("tide") * (2 if pk.call("moontide") else 1) + (0.01 * int(f.get("pz", 0)) if pk.call("miresong") else 0.0)))
-		me["hp"] = mini(me["max"], me["hp"] + hl)
+		var hl := G.heal(me, fo, f, ceili(me["max"] * (0.02 * pe.call("tide") * (2 if pk.call("moontide") else 1) + (0.01 * int(f.get("pz", 0)) if pk.call("miresong") else 0.0))))
 		FX.num(stage.fm, "+" + str(hl), Color("#8fd3ff"))
 		bars.call()
 	if is_me:
-		var fdef: float = f["def"] * (0.75 if pk.call("ashfall") and int(f.get("bn", 0)) > 0 else 1.0)
-		d = maxi(1, roundi(st["atk"] * (0.85 + randf() * 0.3) - fdef * (1 - minf(0.8, st["pierce"])) * 0.5))
-		if randf() < st["crit"]:
-			d = roundi(d * (1.8 + 0.2 * pe.call("spark")))
-			crit = true
-		if pk.call("draw") and turn[0] == 0:
-			d *= 3 if pk.call("thunderdraw") else 2
-			if pk.call("thunderdraw") and not crit:
-				d = roundi(d * 1.8)
-				crit = true
-		if pk.call("radiance") and me["hp"] > me["max"] * 0.7:
-			d = roundi(d * 1.15)
-		if me["rage"] and pk.call("rage"):
-			d = roundi(d * (1 + 0.25 * pe.call("rage")))
-			me["rage"] = 0
-			tag += " Thunder Drum!"
-		if pk.call("thun") and randf() < 0.12 * pe.call("thun") + (0.1 if pk.call("tempest") else 0.0):
-			var l := roundi(st["atk"] * 0.5 * (1 + 0.25 * pe.call("storm")))
-			d += l
-			tag += " Lightning!"
-			if pk.call("thunderbrand"):
-				f["bn"] = 3
-			if pk.call("venomstorm"):
-				f["pz"] = mini(G.pz_cap(), int(f.get("pz", 0)) + 2)
-			if pk.call("maelstrom"):
-				me["hp"] = mini(me["max"], me["hp"] + ceili(l * 0.5))
-		if pk.call("blaze") and int(f.get("bn", 0)) > 0:
-			d = roundi(d * (1 + 0.1 * pe.call("blaze")))
-		if pk.call("sunforge") and int(f.get("bn", 0)) > 0:
-			d = roundi(d * 1.2)
-		if pk.call("quake"):
-			d += roundi(st["def"] * (0.25 if pk.call("ashfall") else 0.15) * pe.call("quake"))
-		if pk.call("rotting") and int(f.get("pz", 0)) > 0:
-			d = roundi(d * (1 + 0.04 * pe.call("rotting") * int(f["pz"])))
-		if pk.call("landslide") and me["stone"] > 0:
-			d = roundi(d * (1 + (0.03 * pe.call("landslide") + (0.02 if pk.call("ironwill") else 0.0)) * me["stone"]))
-		if pk.call("valour") and f["b"]:
-			d = roundi(d * (1 + 0.12 * pe.call("valour")))
-		if pk.call("steamveil") and me["sh"] > 0:
-			d = roundi(d * 1.2)
-		if pk.call("seaserpent") and me["hp"] < me["max"] * 0.5:
-			d = roundi(d * 1.25)
-		if me["bm"]:
-			d *= 2
-		if me["gust"]:
-			d = roundi(d * 1.4)
-			me["gust"] = 0
-			tag += " Gust!"
-		if f["b"]:
-			d = mini(d, ceili(fo["max"] * 0.3))
+		var ms: Array = G.my_strike(f, me, st, fo, turn[0] == 0)
+		d = ms[0]
+		crit = ms[1]
+		tag += ms[2]
 	else:
 		# poison and fire eat at the foe before it moves
-		var dot := 0
+		var dt: Array = G.dot_tick(f, me, st, fo)
 		var dn := ""
-		if int(f.get("pz", 0)) > 0:
-			var pz := ceili(fo["max"] * 0.02 * f["pz"] * (1 + 0.35 * pe.call("rot")) * (0.5 if f["b"] else 1.0))
-			dot += pz
-			FX.num(stage.ff, "−" + str(pz), Color("#c6e05a"))
+		if dt[0] > 0:
+			FX.num(stage.ff, "−" + str(dt[0]), Color("#c6e05a"))
 			dn = "poison"
-		if int(f.get("bn", 0)) > 0:
-			var bz := maxi(1, roundi(st["atk"] * 0.25 * (1 + 0.3 * pe.call("kindle")) * (2 if pk.call("pyre") else 1) * (1.5 if pk.call("thunderbrand") else 1.0)))
-			dot += bz
-			if pk.call("sunforge") and me["hp"] < me["max"]:
-				me["hp"] = mini(me["max"], me["hp"] + ceili(bz * 0.5))
-			f["bn"] -= 1
+		if dt[1] > 0:
 			FX.burst(stage.ff, Color("#ff7a2a"), 10)
-			FX.num(stage.ff, "−" + str(bz), Color("#ffb070"))
+			FX.num(stage.ff, "−" + str(dt[1]), Color("#ffb070"))
 			dn = "flames" if dn == "" else "poison and flames"
-		if dot > 0:
-			fo["hp"] = maxi(0, fo["hp"] - dot)
+		if dt[2] > 0:
+			FX.burst(stage.ff, Color("#ffb070"), 16)
+			FX.num(stage.ff, "−" + str(dt[2]), Color("#ffd166"))
+			note.call("The fire dies and its embers burst for %d." % dt[2])
+			dn = "embers" if dn == "" else dn + " and embers"
+		if dt[0] + dt[1] + dt[2] > 0:
 			bars.call()
 			if fo["hp"] <= 0:
 				note.call("%s falls to the %s." % [f["n"], dn])
@@ -2487,7 +2468,8 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 		if int(f.get("stun", 0)) > 0:
 			f["stun"] = 0
 			_anim_fig(stage.figf, "stum")
-			note.call("%s is pulled off balance by the undertow and loses the attack." % f["n"])
+			note.call("%s %s." % [f["n"], f.get("stx", "is pulled off balance by the undertow and loses the attack")])
+			f.erase("stx")
 			bars.call()
 			await nap(600)
 			return
@@ -2521,7 +2503,8 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 			note.call("%s chokes on the black wind and misses." % f["n"])
 			await nap(500)
 			return
-		if pk.call("smoke") and int(f.get("bn", 0)) > 0 and randf() < 0.08 * pe.call("smoke"):
+		if f.get("blind", 0):
+			f["blind"] = 0
 			_anim_fig(stage.figf, "stum")
 			FX.num(stage.ff, "Miss", Color.WHITE)
 			note.call("%s swings blind through the smoke and misses." % f["n"])
@@ -2533,54 +2516,28 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 			note.call("Your warrior monk turns aside %s’s strike!" % f["n"])
 			await nap(600)
 			return
-		if randf() < 0.07 * pe.call("wind") + st["dodge"]:
-			var t: String = "You dodge %s’s strike!" % f["n"]
-			if pk.call("tempest"):
-				var l := roundi(st["atk"] * 0.8)
-				fo["hp"] = maxi(0, fo["hp"] - l)
-				t += " Lightning strikes back for %d." % l
-				if pk.call("maelstrom"):
-					me["hp"] = mini(me["max"], me["hp"] + ceili(l * 0.5))
-			if pk.call("cyclone"):
-				me["gust"] = 1
-			if pk.call("tailwind") and me["hp"] < me["max"]:
-				me["hp"] = mini(me["max"], me["hp"] + ceili(me["max"] * 0.04 * pe.call("tailwind")))
-			if pk.call("blackwind"):
-				f["pz"] = mini(G.pz_cap(), int(f.get("pz", 0)) + 1)
+		var fr: Array = G.foe_raw(f, me, st, tm)
+		d = fr[0]
+		crit = fr[1]
+		var dg := G.foe_dodge(me, st, d)
+		if dg != "":
+			var t: String = {"shade": "You melt into the moon’s shadow and %s’s strike finds nothing!", "wind": "The wind carries you clear of %s’s strike!"}.get(dg, "You dodge %s’s strike!") % f["n"]
+			t += G.on_dodge(f, me, st, fo)
 			_anim_fig(stage.figm, "dodge")
 			stage.vm.play("block")
 			FX.num(stage.fm, "Dodged", Color("#bfefff"))
 			A.play("swish", randf_range(0.9, 1.1))
+			if pk.call("tempest") or pk.call("swallow"):
+				FX.slash(stage.ff, Color("#fff27a") if pk.call("tempest") else Color("#9ff5e4"), 90, true)
 			if pk.call("tempest"):
 				FX.flash(stage, Color(1, 0.98, 0.67, 0.6))
-				FX.slash(stage.ff, Color("#fff27a"), 90, true)
 			bars.call()
 			note.call(t)
 			await nap(700)
 			return
-		var dfe: float = st["def"] * (1 + 0.04 * pe.call("stone") * me["stone"])
-		d = maxi(1, roundi((f["atk"] * (0.85 + randf() * 0.3) - dfe * 0.5) * tm))
-		if f["tr"].has("duelist") and randf() < 0.2:
-			d = roundi(d * 1.7)
-			crit = true
-		if int(f.get("pz", 0)) > 0 and pk.call("miasma"):
-			d = maxi(1, roundi(d * (1 - minf(0.5, 0.06 * pe.call("miasma")))))
-		if pk.call("coil") and me["hp"] < me["max"] * 0.5:
-			d = maxi(1, roundi(d * (1 - minf(0.5, 0.06 * pe.call("coil")))))
-		if me["pg"] < pk.call("boulder"):
-			me["pg"] += 1
-			d = 0
-			tag += " The mountain does not move."
-		if d > 0 and me["sh"] > 0:
-			var ab := mini(me["sh"], d)
-			me["sh"] -= ab
-			d -= ab
-			tag += " The water shield takes %d." % ab
-			if me["sh"] <= 0 and pk.call("ripple"):
-				f["stun"] = 1
-				tag += " The shield breaks in a ripple that knocks them off balance!"
-		if pk.call("stone"):
-			me["stone"] = mini(8 if pk.call("ironwill") else 5, me["stone"] + (2 if pk.call("mountain") else 1))
+		var gd: Array = G.foe_guard(f, me, st, fo, d)
+		d = gd[0]
+		tag += gd[1]
 	# the strike
 	var bx: Vector2 = stage.base.get(att, att.position)
 	var lw := att.size.x * 0.32 * (1 if is_me else -1)
@@ -2611,12 +2568,12 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 		fo["hp"] = mini(fo["max"], fo["hp"] + ceili(fo["max"] * 0.03))
 	if is_me and fo["hp"] > 0 and f["tr"].has("counter") and randf() < 0.25:
 		me["hp"] = maxi(0, me["hp"] - maxi(1, roundi(f["atk"] / 2.0)))
+		if me["hp"] > 0 and me["hp"] < me["max"] * 0.5:
+			me["low"] = 1
 	if not is_me and me["hp"] > 0 and pk.call("kaeshi") and randf() < 0.2 * pe.call("kaeshi") + (0.2 if pk.call("orochi") else 0.0):
 		fo["hp"] = maxi(0, fo["hp"] - maxi(1, roundi(st["atk"] / 2.0)))
-	if is_me and st["leech"]:
-		me["hp"] = mini(me["max"], me["hp"] + ceili(d * st["leech"]))
-	if is_me and crit and pk.call("flare"):
-		me["hp"] = mini(me["max"], me["hp"] + ceili(me["max"] * 0.03 * pe.call("flare")))
+	if is_me:
+		tag += G.after_me(f, me, st, fo, d, crit)
 	if not is_me and pk.call("molt") and not me["molt"] and me["hp"] > 0 and me["hp"] < me["max"] * 0.3:
 		me["molt"] = 1
 		me["hp"] = mini(me["max"], me["hp"] + ceili(me["max"] * 0.15 * pe.call("molt")))
@@ -2637,11 +2594,13 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 				tag += " Poison ×%d!" % f["pz"]
 				FX.burst(el, Color("#b6d23a"), 8)
 		if (pk.call("ember") and randf() < 0.15 * pe.call("ember")) or (crit and pk.call("pyre")):
-			if int(f.get("bn", 0)) <= 0:
+			if G.ignite(f, me, 3):
 				tag += " Ablaze!"
-			f["bn"] = 3
+				if f.get("blind", 0):
+					tag += " Smoke fills the air."
 		if pk.call("under") and not int(f.get("stun", 0)) and randf() < (0.15 * pe.call("under") + (0.02 * me["stone"] if pk.call("riverstone") else 0.0)) * (2 if pk.call("seaserpent") else 1):
 			f["stun"] = 1
+			f.erase("stx")
 			tag += " Undertow!"
 			if pk.call("current"):
 				var cw := maxi(1, roundi(st["atk"] * 0.3 * pe.call("current")))
@@ -2661,6 +2620,8 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 		me["moon"] = 1
 		me["sh"] += ceili(me["max"] * 0.25)
 		tag += " The moon tide rises!"
+	if not is_me:
+		tag += G.after_foe(f, me, st, fo)
 	A.play("crit" if crit else ("hit" if is_me else "hurt"), randf_range(0.93, 1.07))
 	var hv: Control = stage.vf if is_me else stage.vm
 	hv.modulate = Color(1.5, 0.55, 0.45)
