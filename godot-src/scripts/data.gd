@@ -4,8 +4,8 @@ extends Node
 
 const NS := 35        # stages in a run
 const BE := 7         # a boss every 7 stages
-const LATE := 0.007   # late-game enemy scaling
-const HARD := 2.24    # foes x this in health and attack (about 5x the damage you take per fight)
+const LATE := 0.008   # late-game enemy scaling
+const HARD := 2.37    # foes x this in health and attack (about 5x the damage you take per fight)
 
 var ARM := ["#a3262a", "#2e4a8a", "#2f6b4f", "#4a4a52", "#7a4fa0", "#c27a2c", "#1b6f8a", "#d4af37", "#e8e4d8", "#4d5d73", "#2a2a30"]
 var ACC := ["#d9b24c", "#e8e4d8", "#1c1c24", "#c0462e", "#5fb3b3", "#b87333", "#8f1d2c", "#2d6a4f", "#f4d35e"]
