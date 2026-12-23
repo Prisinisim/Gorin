@@ -34,6 +34,7 @@ func _ready() -> void:
 	theme = UITheme.build()
 	_build_frame()
 	G.load_game()
+	StageFX.apply_fps()
 	spd = int(G.M.get("spd", 1))
 	if G.S != null and str(G.S.get("inf", "")) != "":
 		# the page closed or crashed mid-duel: nothing of the duel was saved, so it starts over
@@ -66,6 +67,10 @@ func _ready() -> void:
 			menu("intro")
 	if "--sim" in OS.get_cmdline_user_args() and ResourceLoader.exists("res://tests/sim.gd"):
 		load("res://tests/sim.gd").new().run(self)
+		return
+	if "--stageshots" in OS.get_cmdline_user_args() and ResourceLoader.exists("res://tests/stage_shots.gd"):
+		_test = load("res://tests/stage_shots.gd").new()
+		_test.run(self)
 		return
 	if "--selftest" in OS.get_cmdline_user_args() and ResourceLoader.exists("res://tests/selftest.gd"):
 		_test = load("res://tests/selftest.gd").new()
@@ -2203,6 +2208,12 @@ class StageBox extends Control:
 	var vm: SamuraiView
 	var vf  # a SamuraiView, or a SpriteView for a pixel rival
 	var base := {}
+	var realm := 2
+	var lift := 0.0          # the fighters stand a little higher on wet ground, to leave room for their reflections
+	var rain: ColorRect
+	var rain_tw: Tween
+	var rain_mat: ShaderMaterial
+	var breath: StageFX.Breath
 	func _init() -> void:
 		clip_contents = true
 		bg = TextureRect.new()
@@ -2224,15 +2235,55 @@ class StageBox extends Control:
 		resized.connect(_lay)
 	func setup(me_look, me_cls, foe_view: Control) -> void:
 		vm = SamuraiView.make(me_look, me_cls, 100, false, "", false, true)
+		vm.glow = StageFX.kago_light()
 		vf = foe_view
 		figm.add_child(vm)
 		figf.add_child(vf)
+	## The hour and weather of a realm (StageFX.REALMS).
+	func dress(r: int) -> void:
+		realm = r
+		bg.material = StageFX.sky_material(r)
+		var R: Dictionary = StageFX.REALMS[r]
+		if R.get("rain", false):
+			lift = 0.11
+			rain = ColorRect.new()
+			rain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			rain_mat = StageFX.rain_material(r, bg.texture)
+			rain.material = rain_mat
+			add_child(rain)
+			# the puddles fill as the duel goes on
+			rain_mat.set_shader_parameter("fill", 0.55)
+			rain_tw = rain.create_tween()
+			rain_tw.tween_method(func(v): rain_mat.set_shader_parameter("fill", v), 0.55, 1.0, 20.0)
+		if R.get("night", false):
+			breath = StageFX.Breath.new()
+			breath.mouth = mouth
+			add_child(breath)
+		_lay()
+	## Where a fighter's mouth is (0 you, 1 the rival), for their breath on cold nights.
+	func mouth(i: int) -> Vector2:
+		var v = vm if i == 0 else vf
+		var fig: Control = figm if i == 0 else figf
+		if v == null or not is_instance_valid(v) or fig.rotation != 0.0:
+			return Vector2.INF
+		var lp := Vector2.INF
+		if v is SamuraiView:
+			var fr: Array = P.face.get(v.anim, [])
+			var k := clampi(v.frame, 0, maxi(0, fr.size() - 1))
+			if k < fr.size() and fr[k] is Dictionary:
+				var F: Dictionary = fr[k]
+				lp = v.frame_xform() * Vector2(float(F["c"][0]) + float(F["d"]), float(F["c"][1]) - 3.0)
+			else:
+				lp = Vector2(v.size.x * (0.6 if i == 0 else 0.4), v.size.y * 0.25)
+		else:
+			lp = Vector2(v.size.x * (0.6 if i == 0 else 0.4), v.size.y * 0.27)
+		return (get_global_transform().affine_inverse() * v.get_global_transform()) * lp
 	func _lay() -> void:
 		custom_minimum_size.y = size.x * 11.0 / 16.0
 		bg.size = size
 		var ax := size.x * 0.03
 		var aw := size.x * 0.94
-		var ay := size.y * 0.08
+		var ay := size.y * (0.08 - lift)
 		var ah := size.y * 0.88
 		var cw := aw / 2.0
 		for i in 2:
@@ -2252,6 +2303,16 @@ class StageBox extends Control:
 				v.custom_minimum_size = Vector2(w, h)
 				v.size = Vector2(w, h)
 				v.position = Vector2.ZERO
+		for o in [rain, breath]:
+			if o:
+				o.position = Vector2.ZERO
+				o.size = size
+		if rain_mat and size.y > 0:
+			var a := size.x / size.y
+			var fx := minf(1.0, a / (1280.0 / 720.0))
+			rain_mat.set_shader_parameter("aspect", a)
+			rain_mat.set_shader_parameter("sky_map", Vector2((1.0 - fx) / 2.0, fx))
+			rain_mat.set_shader_parameter("feet", (ay + ah) / size.y)
 
 func nap(ms: float) -> void:
 	await get_tree().create_timer(ms / 1000.0 / spd).timeout
@@ -2266,6 +2327,12 @@ func fight(i: int) -> void:
 	var f: Dictionary = S["riv"][i].duplicate(true)
 	f["used"] = 0
 	S["inf"] = f["n"]
+	# a new realm: the page you are on peels away to show it
+	var rl := StageFX.realm_of(int(S["st"]))
+	var page: Texture2D = null
+	if int(S.get("rl", -1)) >= 0 and int(S.get("rl", -1)) != rl:
+		page = StageFX.grab(self)
+	S["rl"] = rl
 	G.save()
 	busy = true
 	A.music("battle")
@@ -2280,7 +2347,7 @@ func fight(i: int) -> void:
 	var turn := [0]
 	clear(true)
 	var top := hrow(card())
-	lbl(top, "Stage %d%s" % [S["st"], " · Boss" if f["b"] else (" · Ambush" if f.get("amb", 0) else "")], "H2")
+	lbl(top, "Stage %d · %s%s" % [S["st"], StageFX.realm_name(rl), " · Boss" if f["b"] else (" · Ambush" if f.get("amb", 0) else "")], "H2")
 	var sp := btn(top, "Speed ×%d" % spd, func(): pass, "AltButton")
 	sp.pressed.connect(func():
 		spd = 1 if spd >= 3 else spd + 1
@@ -2307,6 +2374,7 @@ func fight(i: int) -> void:
 	var stage := StageBox.new()
 	stage.setup(S["lk"], S["cls"], foe_fig(f, 100, false, true, true))
 	sframe.add_child(stage)
+	stage.dress(rl)
 	fight_stage = stage
 	var ic := card()
 	var ar := hrow(ic, 12)
@@ -2333,6 +2401,9 @@ func fight(i: int) -> void:
 	fight_log = lg
 	await get_tree().process_frame
 	await get_tree().process_frame
+	if page:
+		StageFX.peel(self, page, rl, stage)
+		await nap(900)
 	var note := func(t: String): lg.text = t
 	if f.get("amb", 0):
 		# the ambushers burst out: a red flash over the stage and a jolt
@@ -2408,7 +2479,7 @@ func fight(i: int) -> void:
 			stage.vf.play("dead")
 		else:
 			_down(stage.ff, stage.figf, 1)
-		FX.slash(stage.ff, Color.WHITE, -28, true)
+		StageFX.ink(stage.ff, Color.WHITE, false, true, true, StageFX.forge_level())
 		_hop(stage.figm)
 		FX.burst(stage.fm, Color("#ffd166"), 20)
 	else:
@@ -2628,7 +2699,9 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 	if is_me:
 		stage.vf.play("hurt")
 	var sc: Color = (hex(["#cfd8e3", "#8fd3ff", "#9af0b4", "#ffd166"][G.wr_of()]) if is_me else Color("#ff5a4a"))
-	FX.slash(el, sc, -28 if is_me else 208, crit)
+	StageFX.ink(el, sc, not is_me, crit, is_me, StageFX.forge_level())
+	if crit:
+		StageFX.seal(stage, el)
 	FX.burst(el, Color("#ffd166") if crit else (Color.WHITE if is_me else Color("#ff8a7a")), 16 if crit else 8)
 	FX.num(el, ("CRIT −" if crit else "−") + str(d) if d > 0 else "Held", Color("#ffd166") if crit else Color.WHITE, crit)
 	if tag.contains("Ablaze"):
@@ -3224,6 +3297,36 @@ func _menu_switch(parent: Control, title: String, desc: String, is_on: Callable,
 		flip.call()
 		paint.call())
 
+## Graphics: Full shows everything; Calm runs at 30 frames a second without reflections,
+## heat shimmer or long light shafts, so a phone stays smooth and cool.
+func _menu_gfx(parent: Control) -> void:
+	var r := hrow(parent, 10)
+	var tv := VBoxContainer.new()
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tv.add_theme_constant_override("separation", 0)
+	r.add_child(tv)
+	lbl(tv, "Graphics")
+	var d := lbl(tv, "", "Mute")
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var bc := btn(r, "Calm", func(): pass)
+	var bf := btn(r, "Full", func(): pass)
+	for b in [bc, bf]:
+		b.custom_minimum_size.x = 76
+	var paint := func():
+		var c := StageFX.calm()
+		bc.theme_type_variation = "AltOn" if c else "AltButton"
+		bf.theme_type_variation = "AltButton" if c else "AltOn"
+		d.text = "Lighter on the phone: smooth, cool and easy on the battery." if c else "Rain reflections, heat shimmer and every light shaft."
+	paint.call()
+	bc.pressed.connect(func():
+		StageFX.set_calm(true)
+		G.save()
+		paint.call())
+	bf.pressed.connect(func():
+		StageFX.set_calm(false)
+		G.save()
+		paint.call())
+
 ## A volume slider row, 0 to 100.
 func _menu_slider(parent: Control, title: String, v: float, on_change: Callable) -> HSlider:
 	var r := hrow(parent, 10)
@@ -3299,6 +3402,8 @@ func _menu_main(box: VBoxContainer, close: Callable) -> void:
 	# visuals
 	var vc := card(box)
 	sect(vc, "Visuals", "彩", "Turn off effects you find too busy.")
+	_menu_gfx(vc)
+	line(vc)
 	for o in [["vfl", "Screen flashes", "Bright flashes on big hits and rare finds"], ["vsh", "Screen shake", "The fight shakes on heavy blows"], ["vsp", "Sparks", "Bursts of sparks on hits, chests and picks"]]:
 		var key: String = o[0]
 		_menu_switch(vc, o[1], o[2], func(): return FX.on(key), func():

@@ -57,7 +57,7 @@ func look() -> Dictionary:
 ## whichever slot is played.
 const SLOTS_N := 3
 const META_PATH := "user://samurai-rank-meta.json"
-const SETTINGS := ["mus", "sfx", "mvol", "svol", "vfl", "vsh", "vsp", "spd"]
+const SETTINGS := ["mus", "sfx", "mvol", "svol", "vfl", "vsh", "vsp", "spd", "gfx"]
 const M0 := {"honor": 0, "best": 0, "asc": 0, "ascMax": 0, "maxLvl": 1, "spd": 1, "leg": {}, "lk": null}
 var slot := 0
 var fresh := true   # this slot has never been played

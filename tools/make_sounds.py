@@ -417,6 +417,24 @@ def effects():
     mix_into(x, fade_out(fl, 0.6), 0.5, 0.3, wrap=False)
     write_wav("start", lowpass(fade_out(x, 0.7), 4000), 0.75)
 
+    # a page turning between realms: soft washi paper lifting and rolling, a few dry crinkles,
+    # and a low breath of air as it goes. Its own seed, so the music stays exactly as it was.
+    pr = np.random.default_rng(2401)
+    sec = 1.2
+    n = int(sec * SR)
+    t = t_of(sec)
+    shape = np.sin(np.pi * np.clip(t / sec, 0, 1)) ** 1.6
+    hiss = highpass(lowpass(pr.normal(0, 1, n), 3800), 500) * shape * (0.6 + 0.4 * np.sin(2 * np.pi * 2.2 * t) ** 2)
+    crink = np.zeros(n)
+    for _ in range(26):
+        at = int(pr.uniform(0.1, 0.95) * n)
+        k = int(0.012 * SR)
+        if at + k < n:
+            crink[at:at + k] += lowpass(pr.normal(0, 1, k), 2600) * env(k, 0.0004, 0.004) * pr.uniform(0.2, 0.7)
+    air = lowpass(pr.normal(0, 1, n), 260) * shape * 1.6
+    x = hiss * 0.5 + crink * 0.45 + air * 0.5
+    write_wav("peel", lowpass(fade_out(x, 0.3), 3200), 0.5)
+
 
 # ---------------------------------------------------------------- music
 # In scale (miyako-bushi) on D: D Eb G A Bb, a calm, old-fashioned sound

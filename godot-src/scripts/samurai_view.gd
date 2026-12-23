@@ -9,6 +9,7 @@ var bust := false
 var flip := false
 var tint := ""        # "", "foe" or "boss"
 var on_stage := false
+var glow: Array = []   # kago light: [colour, colour, strength] (see StageFX.kago_light)
 
 var anim := "idle"
 var frame := 0
@@ -68,6 +69,10 @@ func refresh(l: Dictionary, c := "") -> void:
 
 func _set_anim_tex() -> void:
 	mat.set_shader_parameter("gmap", P.gtex[anim])
+	if glow.size() == 3:
+		mat.set_shader_parameter("kg1", Vector3(glow[0].r, glow[0].g, glow[0].b))
+		mat.set_shader_parameter("kg2", Vector3(glow[1].r, glow[1].g, glow[1].b))
+		mat.set_shader_parameter("kga", glow[2])
 	var t: Texture2D = P.tex[anim]
 	mat.set_shader_parameter("tsize", Vector2(t.get_width(), t.get_height()))
 	_redraw()

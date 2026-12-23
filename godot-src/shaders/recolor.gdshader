@@ -12,6 +12,10 @@ uniform vec3 lace = vec3(1.0);
 uniform vec2 tsize = vec2(1.0);
 uniform float fw = 453.0;
 uniform vec4 silhouette = vec4(0.0); // when alpha > 0, draw a flat shadow of this colour
+// kago light: the colours of the gods you carry, glowing faintly on the armour and along its edge
+uniform vec3 kg1 = vec3(0.0);
+uniform vec3 kg2 = vec3(0.0);
+uniform float kga = 0.0;
 
 varying vec4 vcol;
 void vertex() { vcol = COLOR; }
@@ -41,6 +45,19 @@ void fragment() {
 					if (d1 < 0.5 || d2 < 0.5) { o = o * 0.6 + vec3(201.0, 154.0, 46.0) / 255.0 * 0.4; }
 				}
 			}
+		}
+		if (kga > 0.0 && c.a > 0.05) {
+			// light from behind and above: brightest where the figure's edge faces it
+			vec2 px = TEXTURE_PIXEL_SIZE * 5.0;
+			float e = 0.0;
+			e = max(e, c.a - texture(TEXTURE, UV + vec2(-px.x, -px.y * 0.6)).a);
+			e = max(e, c.a - texture(TEXTURE, UV + vec2(-px.x * 1.5, 0.0)).a);
+			e = max(e, c.a - texture(TEXTURE, UV + vec2(0.0, -px.y)).a);
+			e = max(e, (c.a - texture(TEXTURE, UV + vec2(px.x, 0.0)).a) * 0.5);
+			vec3 kc = mix(kg1, kg2, smoothstep(0.25, 0.85, UV.y + 0.12 * sin(TIME * 0.6)));
+			float k = kga * (0.78 + 0.22 * sin(TIME * 1.4));
+			o += kc * e * k * 1.3;
+			o = mix(o, o * 0.7 + kc * 0.45, k * 0.22);
 		}
 		COLOR = vec4(o, c.a) * vcol;
 	}
