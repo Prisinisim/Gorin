@@ -70,7 +70,10 @@ func _ready() -> void:
 		return
 	if "--stageshots" in OS.get_cmdline_user_args() and ResourceLoader.exists("res://tests/stage_shots.gd"):
 		_test = load("res://tests/stage_shots.gd").new()
-		_test.run(self)
+		if "--real" in OS.get_cmdline_user_args():
+			_test.run_real(self)
+		else:
+			_test.run(self)
 		return
 	if "--selftest" in OS.get_cmdline_user_args() and ResourceLoader.exists("res://tests/selftest.gd"):
 		_test = load("res://tests/selftest.gd").new()
@@ -3326,6 +3329,22 @@ func _menu_gfx(parent: Control) -> void:
 		StageFX.set_calm(false)
 		G.save()
 		paint.call())
+	# a first look at the realistic samurai, apart from the run (his ask, Dec 23)
+	var tr := hrow(parent, 10)
+	var tt := VBoxContainer.new()
+	tt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tt.add_theme_constant_override("separation", 0)
+	tr.add_child(tt)
+	lbl(tt, "Realistic samurai")
+	var td := lbl(tt, "A test duel with the new figures. Your run stays as it is.", "Mute")
+	td.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var tb := btn(tr, "Test duel", func():
+		var mo := get_node_or_null("menu")
+		if mo:
+			mo.queue_free()
+			mo.name = "menu_gone"
+		add_child(RealDuel.new(self)))
+	tb.custom_minimum_size.x = 110
 
 ## A volume slider row, 0 to 100.
 func _menu_slider(parent: Control, title: String, v: float, on_change: Callable) -> HSlider:

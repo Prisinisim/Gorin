@@ -94,3 +94,44 @@ func run(main) -> void:
 	await shot("menu")
 	print("STAGESHOTS DONE")
 	m.get_tree().quit()
+
+## The realistic test duel: guard, a strike landing, each time of day, and the end.
+func run_real(main) -> void:
+	Online.url = ""
+	Online.key = ""
+	m = main
+	DirAccess.make_dir_recursive_absolute(out)
+	G.M = {"honor": 40, "best": 0, "leg": {}, "asc": 0, "ascMax": 1, "maxLvl": 1, "spd": 1}
+	G._after_load()
+	G.new_run("Kenji", "Man", "ronin", {"a": D.ARM[0], "c": D.ACC[0], "s": D.SKIN[1], "h": 3, "x": 0, "m": 0}, [])
+	m.tab = "q"
+	m.ui()
+	await wait(0.4)
+	m.menu("main")
+	await wait(0.4)
+	await shot("real_menu")
+	var d := RealDuel.new(m)
+	m.add_child(d)
+	await wait(0.6)
+	await shot("real_0")
+	seed(3)
+	d._turn()
+	await wait(0.31)
+	await shot("real_raise")
+	await wait(0.12)
+	await shot("real_hit")
+	await wait(1.6)
+	await shot("real_answer")
+	for r in [1, 2, 3, 4]:
+		d._dress(r)
+		await wait(0.5)
+		await shot("real_%d" % r)
+	d._dress(0)
+	for k in 8:
+		if d.over:
+			break
+		await d._turn()
+	await wait(0.5)
+	await shot("real_end")
+	print("REALSHOTS DONE")
+	m.get_tree().quit()
