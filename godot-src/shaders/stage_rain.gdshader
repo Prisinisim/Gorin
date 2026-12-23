@@ -21,6 +21,7 @@ uniform float feet = 0.84;             // where the fighters stand
 uniform float fill = 0.0;              // how full the puddles are, 0 to 1
 uniform float rain = 1.0;
 uniform int layers = 3;
+uniform int part = 0;                  // 0 everything; 1 ground behind the fighters; 2 ground below their feet and the falling rain, in front
 uniform int ring_cells = 1;            // 1 checks a 3x3 block of ripple cells, 0 only its own
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -47,7 +48,9 @@ void fragment() {
 
 	// ---- puddles on the ground ----
 	float g = uv.y - hz;
-	if (g > 0.004) {
+	// the fighters stand on the feet line: ground above it sits behind them, below it in front
+	bool ground = part == 0 || (part == 1 && uv.y < feet + 0.004) || (part == 2 && uv.y >= feet + 0.004);
+	if (g > 0.004 && ground) {
 		// ground seen in perspective: far puddles flatten toward the horizon
 		float z = 1.0 / (g + 0.03);
 		vec2 pc = vec2((uv.x - 0.5) * aspect * z * 0.55, z * 0.42);
@@ -104,7 +107,7 @@ void fragment() {
 	// ---- falling streaks, three depths ----
 	float streak = 0.0;
 	for (int L = 0; L < 3; L++) {
-		if (L >= layers) { break; }
+		if (L >= layers || part == 1) { break; }
 		float fl = float(L);
 		float cols = 70.0 + fl * 45.0;
 		vec2 q = vec2((uv.x + uv.y * 0.16) * cols, uv.y * (5.0 + fl * 2.0));

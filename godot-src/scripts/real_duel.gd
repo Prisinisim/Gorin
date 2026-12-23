@@ -12,7 +12,8 @@ var m                      # main.gd
 var realm := 0
 var stage: Control
 var bg: TextureRect
-var rain: ColorRect
+var rains: Array = []
+var feet_y := 0.95
 var figs: Array = []       # [you, rival] TextureRects
 var tex: Array = [{}, {}]  # pose -> Texture2D
 var hp := [100.0, 100.0]
@@ -145,22 +146,28 @@ func _lay() -> void:
 func _dress(r: int) -> void:
 	realm = r
 	bg.material = StageFX.sky_material(r)
-	if rain:
-		rain.queue_free()
-		rain = null
+	for rr in rains:
+		rr.queue_free()
+	rains.clear()
 	if StageFX.REALMS[r].get("rain", false):
-		rain = ColorRect.new()
-		rain.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		rain.size = stage.custom_minimum_size
-		var rm := StageFX.rain_material(r, bg.texture)
-		rm.set_shader_parameter("fill", 0.8)
-		rm.set_shader_parameter("aspect", rain.size.x / rain.size.y)
-		var a := rain.size.x / rain.size.y
-		var tw := 1280.0 / 720.0
-		rm.set_shader_parameter("sky_map", Vector2((1.0 - a / tw) * 0.5, a / tw))
-		rm.set_shader_parameter("feet", 0.97)
-		rain.material = rm
-		stage.add_child(rain)
+		# wet ground behind the fighters, then their reflections and the falling rain in front
+		for part in [1, 2]:
+			var rn := ColorRect.new()
+			rn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			rn.size = stage.custom_minimum_size
+			var rm := StageFX.rain_material(r, bg.texture)
+			rm.set_shader_parameter("part", part)
+			rm.set_shader_parameter("fill", 0.8)
+			var a := rn.size.x / rn.size.y
+			var tw := 1280.0 / 720.0
+			rm.set_shader_parameter("aspect", a)
+			rm.set_shader_parameter("sky_map", Vector2((1.0 - a / tw) * 0.5, a / tw))
+			rm.set_shader_parameter("feet", feet_y)
+			rn.material = rm
+			stage.add_child(rn)
+			if part == 1:
+				stage.move_child(rn, bg.get_index() + 1)
+			rains.append(rn)
 	# the figures are lit for daylight: dim and cool them at dusk and at night so they sit in the scene
 	var tint: Color = [Color(1, 0.97, 0.95), Color(0.86, 0.9, 0.96), Color(1, 0.86, 0.74), Color(0.9, 0.84, 0.94), Color(0.6, 0.66, 0.86)][r]
 	for f in figs:

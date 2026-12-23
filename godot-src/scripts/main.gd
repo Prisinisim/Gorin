@@ -2216,6 +2216,7 @@ class StageBox extends Control:
 	var rain: ColorRect
 	var rain_tw: Tween
 	var rain_mat: ShaderMaterial
+	var rain_back: ColorRect
 	var breath: StageFX.Breath
 	func _init() -> void:
 		clip_contents = true
@@ -2249,15 +2250,27 @@ class StageBox extends Control:
 		var R: Dictionary = StageFX.REALMS[r]
 		if R.get("rain", false):
 			lift = 0.11
+			# the wet ground behind the fighters, then their reflections and the falling rain in front
+			rain_back = ColorRect.new()
+			rain_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			rain_back.material = StageFX.rain_material(r, bg.texture)
+			rain_back.material.set_shader_parameter("part", 1)
+			add_child(rain_back)
+			move_child(rain_back, bg.get_index() + 1)
 			rain = ColorRect.new()
 			rain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			rain_mat = StageFX.rain_material(r, bg.texture)
+			rain_mat.set_shader_parameter("part", 2)
 			rain.material = rain_mat
 			add_child(rain)
 			# the puddles fill as the duel goes on
-			rain_mat.set_shader_parameter("fill", 0.55)
+			var mats: Array = [rain_mat, rain_back.material]
+			for mm in mats:
+				mm.set_shader_parameter("fill", 0.55)
 			rain_tw = rain.create_tween()
-			rain_tw.tween_method(func(v): rain_mat.set_shader_parameter("fill", v), 0.55, 1.0, 20.0)
+			rain_tw.tween_method(func(v):
+				for mm in mats:
+					mm.set_shader_parameter("fill", v), 0.55, 1.0, 20.0)
 		if R.get("night", false):
 			breath = StageFX.Breath.new()
 			breath.mouth = mouth
@@ -2306,16 +2319,17 @@ class StageBox extends Control:
 				v.custom_minimum_size = Vector2(w, h)
 				v.size = Vector2(w, h)
 				v.position = Vector2.ZERO
-		for o in [rain, breath]:
+		for o in [rain, rain_back, breath]:
 			if o:
 				o.position = Vector2.ZERO
 				o.size = size
 		if rain_mat and size.y > 0:
 			var a := size.x / size.y
 			var fx := minf(1.0, a / (1280.0 / 720.0))
-			rain_mat.set_shader_parameter("aspect", a)
-			rain_mat.set_shader_parameter("sky_map", Vector2((1.0 - fx) / 2.0, fx))
-			rain_mat.set_shader_parameter("feet", (ay + ah) / size.y)
+			for mm in [rain_mat, rain_back.material]:
+				mm.set_shader_parameter("aspect", a)
+				mm.set_shader_parameter("sky_map", Vector2((1.0 - fx) / 2.0, fx))
+				mm.set_shader_parameter("feet", (ay + ah) / size.y)
 
 func nap(ms: float) -> void:
 	await get_tree().create_timer(ms / 1000.0 / spd).timeout
