@@ -11,6 +11,9 @@ config/icon="res://icon.png"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Samurai Rank"
 run/low_processor_mode=false
+boot_splash/bg_color=Color(0.11, 0.07, 0.063, 1)
+boot_splash/fullsize=false
+boot_splash/image="res://art/loading_seal.png"
 
 [autoload]
 
