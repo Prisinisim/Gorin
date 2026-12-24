@@ -1215,6 +1215,9 @@ func tr_txt(f: Dictionary) -> String:
 	return out
 
 # ---------- enemies ----------
+## How much softer stage 1 to 6 rivals are on a new save's first climbs (see new_run).
+var new_ease := 0.07
+
 func mk(s: int, b: bool, v: float) -> Dictionary:
 	var A: int = S["asc"]
 	var z := s * 1.43
@@ -1231,6 +1234,9 @@ func mk(s: int, b: bool, v: float) -> Dictionary:
 	var hd := 1.0 + (D.HARD - 1.0) * clampf((s + 2) / 6.0, 0.5, 1.0)
 	hp *= hd
 	atk *= hd
+	if not b and s < D.BE and S != null and S.get("new", 0) == 1:
+		hp *= 1.0 - new_ease
+		atk *= 1.0 - new_ease
 	hp *= v * (1.12 if A >= 1 else 1.0) * (((0.6 + 0.018 * z) * (1.25 if A >= 7 else 1.0)) if b else 1.0)
 	atk *= v * (1.08 if A >= 2 else 1.0) * ((0.7 + 0.009 * z) if b else 1.0)
 	df *= 1.05 if b else 1.0
@@ -1564,6 +1570,11 @@ func new_run(name: String, g: String, cls: String, lk: Dictionary, lp: Array = [
 		"inv": [], "pk": {}, "pend": 0, "hp": 0, "rest": 1, "asc": M["asc"], "wins": 0, "losses": 0, "dj": [], "tl": 0,
 		"ts": Time.get_unix_time_from_system(), "riv": null, "ev": "", "inf": "", "off": null, "lp": lp.duplicate(),
 		"cu": {} if daily or not curses_open() else M["cu"].duplicate(), "daily": today() if daily else ""}
+	# a new samurai's first climbs: until a save first beats the opening warlord (stage 7),
+	# the rivals of stages 1 to 6 are a little softer (NEW_EASE). Never on the daily shrine,
+	# whose climb is the same for everyone, and never above ascension 0.
+	if not daily and int(M["asc"]) == 0 and int(M["best"]) <= D.BE:
+		S["new"] = 1
 	if daily:
 		S["asc"] = 0
 	else:

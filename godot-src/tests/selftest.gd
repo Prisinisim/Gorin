@@ -621,6 +621,37 @@ func endgame() -> void:
 	print("DAILY same rivals ", same, " asc ", G.S["asc"], " cu ", G.S["cu"])
 	if not same:
 		errs.append("daily seed")
+	# first-climb easing: a brand-new save gets softer stage 1 to 6 rivals, but never on the
+	# daily shrine, whose rivals must match every other player's
+	var best0 = G.M["best"]
+	var asc0 = G.M["asc"]
+	G.M["best"] = 0
+	G.M["asc"] = 0
+	var dlk := {"a": D.ARM[0], "c": D.ACC[0], "s": D.SKIN[0], "h": 0, "x": 1, "m": 0}
+	G.new_run("Day", "Woman", "ronin", dlk, ["garrison"], true)
+	G.S["st"] = 3
+	var dn = G.new_riv()
+	G.M["best"] = 30
+	G.new_run("Day", "Woman", "ronin", dlk, ["garrison"], true)
+	G.S["st"] = 3
+	var dv = G.new_riv()
+	G.M["best"] = 0
+	G.new_run("New", "Woman", "ronin", dlk, ["garrison"])
+	var new_flag = G.S.get("new", 0)
+	seed(7)
+	var soft = G.mk(3, false, 1.0)["hp"]
+	G.M["best"] = 30
+	G.new_run("Old", "Woman", "ronin", dlk, ["garrison"])
+	var vet_flag = G.S.get("new", 0)
+	seed(7)
+	var hard = G.mk(3, false, 1.0)["hp"]
+	randomize()
+	print("EASE daily new ", dn[0]["hp"], " daily veteran ", dv[0]["hp"], " new run ", new_flag, " ", soft, " veteran run ", vet_flag, " ", hard)
+	if dn[0]["hp"] != dv[0]["hp"] or new_flag != 1 or vet_flag != 0 or soft >= hard:
+		errs.append("first climb ease")
+	G.M["best"] = best0
+	G.M["asc"] = asc0
+	G.new_run("Day", "Woman", "ronin", dlk, ["garrison"], true)
 	G.M["daily"].erase(G.today())
 	G.S["st"] = 9
 	G.end_run(false)

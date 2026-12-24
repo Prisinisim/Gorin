@@ -23,6 +23,8 @@ func run(m) -> void:
 	LEG = int(arg("leg", "0"))
 	T = float(arg("t", "40"))
 	WAIT = float(arg("wait", "0"))
+	if arg("ease", "") != "":
+		G.new_ease = float(arg("ease", "0"))
 	var cus := {}
 	for p in arg("cu", "").split(",", false):
 		var kv := p.split(":")
@@ -51,7 +53,7 @@ func run(m) -> void:
 	m.get_tree().quit()
 
 func _fmt(b: Dictionary) -> String:
-	return "clear=%.3f mean=%.2f p25=%d p50=%d p75=%d reach5=%.2f reach15=%.2f lvl=%.1f gps=%s ms=%d" % [b["clear"], b["mean"], b["p25"], b["p50"], b["p75"], b["r5"], b["r15"], b["lvl"], G.fmt(b["gps"]), b["ms"]]
+	return "clear=%.3f mean=%.2f p25=%d p50=%d p75=%d reach5=%.2f reach7=%.2f beat7=%.2f reach15=%.2f lvl=%.1f gps=%s ms=%d" % [b["clear"], b["mean"], b["p25"], b["p50"], b["p75"], b["r5"], b["r7"], b["r8"], b["r15"], b["lvl"], G.fmt(b["gps"]), b["ms"]]
 
 func batch(n: int, cus: Dictionary) -> Dictionary:
 	var t0 := Time.get_ticks_msec()
@@ -70,12 +72,16 @@ func batch(n: int, cus: Dictionary) -> Dictionary:
 	var tot := 0.0
 	var r5 := 0
 	var r15 := 0
+	var r7 := 0
+	var r8 := 0
 	for s in sts:
+		if s >= 7: r7 += 1
+		if s >= 8: r8 += 1
 		tot += s
 		if s >= 5: r5 += 1
 		if s >= 15: r15 += 1
 	return {"clear": float(clears) / n, "mean": tot / n, "p25": sts[n / 4], "p50": sts[n / 2], "p75": sts[n * 3 / 4],
-		"r5": float(r5) / n, "r15": float(r15) / n, "lvl": lv / n, "gps": gp / n, "ms": Time.get_ticks_msec() - t0}
+		"r5": float(r5) / n, "r7": float(r7) / n, "r8": float(r8) / n, "r15": float(r15) / n, "lvl": lv / n, "gps": gp / n, "ms": Time.get_ticks_msec() - t0}
 
 func one(cus: Dictionary) -> Dictionary:
 	var leg := {}
@@ -88,6 +94,7 @@ func one(cus: Dictionary) -> Dictionary:
 	G.M["godai"] = int(arg("godai", "5"))
 	G.M["cu"] = cus.duplicate()
 	G.M["dojo"] = null
+	G.M["best"] = int(arg("best", "0"))   # 0: a brand-new save, so first-climb easing applies
 	var lp := []
 	for k in D.LEGD:
 		if G.leg_ok(k):
