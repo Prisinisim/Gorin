@@ -13,7 +13,7 @@ Checked Dec 24, 2026: the project is awake and the table reads back (empty, no r
 
 ## Privacy note
 
-The game shows a short note on the daily shrine and its create screen, and the full note in Menu > Privacy (`D.PRIVACY` in `scripts/data.gd`). Keep it true to what the code sends: one row per shrine climb (name, score, stages, level, day, the save's random player ID). If what is sent ever changes, change the note too.
+The game shows a short note on the daily shrine and its create screen, and the full note in Menu > Privacy (`D.PRIVACY` in `scripts/data.gd`). Keep it true to what the code sends: one row per shrine climb (name, score, stages, level, day, the save's random player ID), and one visit row a day (the same random ID, the day, the day the save began) unless Menu > Count my visits is off. If what is sent ever changes, change the note too.
 
 ## Setting it up (about 10 minutes, free)
 
@@ -80,3 +80,61 @@ grant select, insert on public.daily_scores to anon;
   would need a server that replays the run.
 - A free project pauses after 7 days with no activity. Players then see "Couldn't reach
   the board". Restore it from the Supabase dashboard; nothing is lost.
+
+## Return counter
+
+Once a UTC day, the game tells the counter that this save played today (`_visit` in
+`scripts/main.gd`, `Online.visit`): the save's random ID (`M.pid`), today, and the day the
+save began (`M.fd`, set the first time it runs). `M.vday` keeps the last day sent, so it
+sends at most once a day per save. Menu > Count my visits (`M.novisit`) turns it off. A
+second row for the same day comes back 409 and counts as sent. Until the table below
+exists, the post fails quietly and is tried again on the next load.
+
+The rows themselves can never be read with the game's key. Only the `returns` view can,
+and it gives totals per starting day: how many saves began that day, how many came back
+the next day, and how many came back within 7 days.
+
+To set it up, open **SQL Editor** in the samurai-rank project, paste the box below and
+press **Run**. To read the numbers, run `select * from returns;` there (or open the view in
+the **Table Editor**). Saves that began before the counter existed show as starting on the
+first day they were counted.
+
+```sql
+create table public.visits (
+  player uuid not null,
+  day date not null,
+  first_day date not null check (first_day >= date '2026-12-01'),
+  created_at timestamptz not null default now(),
+  primary key (player, day),
+  check (first_day <= day)
+);
+
+alter table public.visits enable row level security;
+
+create policy "count today's visit once"
+  on public.visits for insert
+  to anon
+  with check (
+    day between (now() at time zone 'utc')::date - 1
+            and (now() at time zone 'utc')::date
+  );
+
+revoke all on public.visits from anon, authenticated;
+grant insert on public.visits to anon;
+
+create view public.returns as
+  select first_day,
+         count(distinct player) as new_saves,
+         count(distinct player) filter (where day = first_day + 1) as back_next_day,
+         count(distinct player) filter (where day > first_day and day <= first_day + 7) as back_within_7_days
+  from public.visits
+  group by first_day
+  order by first_day;
+
+revoke all on public.returns from anon, authenticated;
+grant select on public.returns to anon;
+```
+
+Supabase may mark the `returns` view as a "security definer view". That is on purpose:
+it lets the view count rows that the game's key cannot read one by one.
+

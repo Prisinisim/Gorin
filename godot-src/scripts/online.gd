@@ -39,6 +39,14 @@ static func fetch(host: Node, query: String, done: Callable) -> void:
 
 ## Posts one day's score; done gets true once the board has it (or already had it).
 static func post(host: Node, row: Dictionary, done: Callable) -> void:
+	_insert(host, "daily_scores", row, done)
+
+## The return counter: one row a day per save (random ID, today, the day the save began).
+## The visits table only takes rows; anyone can read just the daily totals (view "returns").
+static func visit(host: Node, row: Dictionary, done: Callable) -> void:
+	_insert(host, "visits", row, done)
+
+static func _insert(host: Node, table: String, row: Dictionary, done: Callable) -> void:
 	if not on():
 		done.call(false)
 		return
@@ -47,10 +55,10 @@ static func post(host: Node, row: Dictionary, done: Callable) -> void:
 	host.add_child(rq)
 	rq.request_completed.connect(func(res, code, _h, _b):
 		rq.queue_free()
-		# 409: this player already has a score for that day, which counts as posted
+		# 409: this save already sent that day's row, which counts as sent
 		done.call(res == HTTPRequest.RESULT_SUCCESS and (code == 201 or code == 409)))
 	var h := _headers()
 	h.append("Prefer: return=minimal")
-	if rq.request(url + "/rest/v1/daily_scores", h, HTTPClient.METHOD_POST, JSON.stringify(row)) != OK:
+	if rq.request(url + "/rest/v1/" + table, h, HTTPClient.METHOD_POST, JSON.stringify(row)) != OK:
 		rq.queue_free()
 		done.call(false)

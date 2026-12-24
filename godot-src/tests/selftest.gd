@@ -669,6 +669,24 @@ func endgame() -> void:
 	print("ONLINE pending after ", G.daily_pending())
 	if not G.daily_pending().is_empty():
 		errs.append("daily post")
+	# the return counter: one visit a day, none when Count my visits is off
+	G.M["vday"] = ""
+	G.M["fd"] = ""
+	G.M["novisit"] = true
+	m._visit()
+	await wait(1.0)
+	var off_ok: bool = str(G.M.get("vday", "")) == ""
+	G.M["novisit"] = false
+	m._visit()
+	await wait(1.5)
+	print("VISIT off ", off_ok, " sent ", G.M.get("vday"), " began ", G.M.get("fd"))
+	if not off_ok or str(G.M.get("vday", "")) != G.today() or str(G.M.get("fd", "")) != G.today():
+		errs.append("visit counter")
+	G.M["vday"] = ""
+	m._visit()
+	await wait(1.5)
+	if str(G.M.get("vday", "")) != G.today():
+		errs.append("second visit not taken as sent")
 	Online.url = ""
 	Online.key = ""
 	# collections and achievements

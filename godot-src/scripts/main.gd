@@ -67,6 +67,8 @@ func _ready() -> void:
 		hall()
 		if G.fresh and not "--selftest" in OS.get_cmdline_user_args() and not "--sim" in OS.get_cmdline_user_args():
 			menu("intro")
+	if OS.get_cmdline_user_args().is_empty():
+		_visit.call_deferred()
 	if "--sim" in OS.get_cmdline_user_args() and ResourceLoader.exists("res://tests/sim.gd"):
 		load("res://tests/sim.gd").new().run(self)
 		return
@@ -3316,6 +3318,7 @@ func menu(page := "main", arg := 0) -> void:
 		"intro": _menu_intro(box)
 		"howto": _menu_howto(box, arg)
 		"privacy": _menu_privacy(box)
+		"home": _menu_home(box)
 		"saves": _menu_saves(box, close)
 		"backup": _menu_backup(box, close, w)
 		_: _menu_main(box, close)
@@ -3329,7 +3332,7 @@ func menu(page := "main", arg := 0) -> void:
 			alts.append(btn(row, "Engine licence", func(): menu("license"), "AltButton"))
 		"license":
 			alts.append(btn(row, "Back", func(): menu("credits"), "AltButton"))
-		"privacy":
+		"privacy", "home":
 			alts.append(btn(row, "Back", func(): menu("main"), "AltButton"))
 		"intro":
 			alts.append(btn(row, "How to play", func(): menu("howto"), "AltButton"))
@@ -3548,6 +3551,9 @@ func _menu_main(box: VBoxContainer, close: Callable) -> void:
 		else:
 			G.M["tut"] = {}
 		G.save())
+	_menu_switch(gc, "Count my visits", "Once a day, tell the counter this save played, so the maker can see how many players come back. Read the privacy note for what it sends.", func(): return not G.M.get("novisit", false), func():
+		G.M["novisit"] = not G.M.get("novisit", false)
+		G.save())
 	_menu_unlocks(gc)
 	var gf := flow(gc)
 	btn(gf, "Achievements and unlocks", func():
@@ -3557,6 +3563,8 @@ func _menu_main(box: VBoxContainer, close: Callable) -> void:
 	btn(gf, "Save slots", func(): menu("saves"), "AltButton").name = "saves"
 	btn(gf, "Backup code", func(): menu("backup"), "AltButton").name = "backup"
 	btn(gf, "Privacy", func(): menu("privacy"), "AltButton").name = "privacy"
+	if not _from_home_screen():
+		btn(gf, "Add to home screen", func(): menu("home"), "AltButton").name = "home"
 	# the run
 	if G.S != null:
 		var rc := card(box)
@@ -3951,6 +3959,11 @@ func _menu_privacy(box: VBoxContainer) -> void:
 	var c := card(box)
 	rt(c, D.PRIVACY)
 
+func _menu_home(box: VBoxContainer) -> void:
+	_menu_title(box, "門", "Add to home screen")
+	var c := card(box)
+	rt(c, D.HOME)
+
 func _menu_intro(box: VBoxContainer) -> void:
 	logo_title(box, true)
 	var c := card(box)
@@ -4178,11 +4191,33 @@ func daily_screen() -> void:
 	rb.pressed.connect(load_boards)
 	load_boards.call()
 
+## The return counter: once a UTC day, tells the counter this save played today (random ID,
+## today, and the day the save began), unless Menu > Count my visits is off.
+func _visit() -> void:
+	if G.M.get("novisit", false) or not Online.on():
+		return
+	if str(G.M.get("fd", "")) == "":
+		G.M["fd"] = G.today()
+		G.save()
+	var day := G.today()
+	if str(G.M.get("vday", "")) == day:
+		return
+	Online.visit(self, {"player": G.M["pid"], "day": day, "first_day": G.M["fd"]}, func(ok):
+		if ok:
+			G.M["vday"] = day
+			G.save())
+
+## True when the game runs as an app from the home screen rather than in a browser tab.
+func _from_home_screen() -> bool:
+	if OS.get_name() != "Web":
+		return false
+	return bool(JavaScriptBridge.eval("(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true", true))
+
 ## A short word on what a shrine score shares, with the full note one tap away.
 func _privacy_card(parent: Control) -> void:
 	var c := card(parent, UITheme.card_style(Color("#f6eedb"), Color("#a8863f")))
 	c.get_parent().name = "privacy_note"
-	rt(c, "[b]Your score is public.[/b] " + mute("When your shrine climb ends, your samurai's name, score, stages, level, the date and a random ID for this save go up to the shared boards. Nothing else is sent."))
+	rt(c, "[b]Your score is public.[/b] " + mute("When your shrine climb ends, your samurai's name, score, stages, level, the date and a random ID for this save go up to the shared boards. The privacy note says everything Gorin sends."))
 	var b := btn(c, "Read the privacy note", func(): menu("privacy"), "AltButton")
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	b.name = "privacy"

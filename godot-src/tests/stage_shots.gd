@@ -276,6 +276,14 @@ func run_guide(main) -> void:
 	m.menu("main")
 	await wait(0.3)
 	await shot("g19_menu")
+	m.menu("home")
+	await wait(0.3)
+	await shot("g21_home")
+	m.menu("privacy")
+	await wait(0.3)
+	await shot("g22_privacy2")
+	m.menu("main")
+	await wait(0.3)
 	# a board that can't be reached: nothing listens on this port
 	if m.get_node_or_null("menu"):
 		m.get_node("menu").queue_free()

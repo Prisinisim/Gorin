@@ -10,6 +10,7 @@ Writes godot-src/art/gorin_logo.png, godot-src/icon.png and the web icons.
 """
 import math
 import random
+import os
 import sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -162,10 +163,12 @@ def main():
     logo.save("godot-src/art/gorin_logo.png")
     logo.resize((256, 256), Image.LANCZOS).save("godot-src/icon.png")
     # web icons sit on a dark lacquer square so the seal reads on any home screen
-    for name, px in [("assets/icon/icon-192.png", 192), ("assets/icon/apple-touch-icon.png", 180), ("assets/icon/favicon-32.png", 32)]:
+    for name, px in [("assets/icon/icon-192.png", 192), ("assets/icon/apple-touch-icon.png", 180), ("assets/icon/favicon-32.png", 32),
+                     ("godot-src/art/pwa/icon-144.png", 144), ("godot-src/art/pwa/icon-180.png", 180), ("godot-src/art/pwa/icon-512.png", 512)]:
         bg = Image.new("RGBA", (px, px), (24, 18, 17, 255))
         m = img.resize((round(px * 0.94), round(px * 0.94)), Image.LANCZOS)
         bg.alpha_composite(m, ((px - m.width) // 2, (px - m.height) // 2))
+        os.makedirs(os.path.dirname(name), exist_ok=True)
         bg.save(name)
     img.resize((64, 64), Image.LANCZOS).save("favicon.ico", sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
     print("logo and icons written")
