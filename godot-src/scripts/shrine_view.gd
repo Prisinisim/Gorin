@@ -13,7 +13,7 @@ var stone: TextureRect
 static func make(l: Dictionary, c: String) -> ShrineView:
 	var v := ShrineView.new()
 	v.custom_minimum_size = Vector2(0, H)
-	v.vm = SamuraiView.make(l, c if c != "" else "ronin", 92, false)
+	v.vm = RealView.make(l, c if c != "" else "ronin", 92, false)
 	return v
 
 func _ready() -> void:

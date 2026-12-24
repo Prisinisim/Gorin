@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dnqow86usjt62"
-path="res://.godot/imported/r_chudan.webp-de31bf0801f8f034b9b493c8b56e62fc.ctex"
+uid="uid://csbnglbtc1xf"
+path="res://.godot/imported/parts_g.webp-b5c4048667de2135469d29961d0ca182.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/real/r_chudan.webp"
-dest_files=["res://.godot/imported/r_chudan.webp-de31bf0801f8f034b9b493c8b56e62fc.ctex"]
+source_file="res://art/real3d/parts_g.webp"
+dest_files=["res://.godot/imported/parts_g.webp-b5c4048667de2135469d29961d0ca182.ctex"]
 
 [params]
 

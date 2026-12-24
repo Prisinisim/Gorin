@@ -572,9 +572,9 @@ func ui(msg := "") -> void:
 	upd()
 	G.save()
 
-func portrait(parent: Control, w: float, is_bust := true) -> SamuraiView:
+func portrait(parent: Control, w: float, is_bust := true) -> RealView:
 	var S = G.S
-	var v := SamuraiView.make(S["lk"], S["cls"], w, is_bust)
+	var v := RealView.make(S["lk"], S["cls"], w, is_bust)
 	parent.add_child(v)
 	return v
 
@@ -1256,7 +1256,7 @@ func tab_h() -> void:
 	var st := G.stats()
 	var c: Dictionary = D.CL[S["cls"]]
 	var hc := card()
-	centered(hc, SamuraiView.make(S["lk"], S["cls"], 120, false))
+	centered(hc, RealView.make(S["lk"], S["cls"], 120, false))
 	lbl(hc, S["name"], "H2", true)
 	lbl(hc, "%s %s · %s · Level %d" % [S["g"], c["n"], G.rk(), S["lvl"]], "Mute", true)
 	lbl(hc, c["d"], "Mute", true)
@@ -1397,7 +1397,7 @@ func cust_ui(el: VBoxContainer, l: Dictionary, cb: Callable, cls: String, pv = n
 	if pv != null:
 		pv.set_look(l, cls)
 	else:
-		centered(el, SamuraiView.make(l, cls if cls != "" else "ronin", 110, false))
+		centered(el, RealView.make(l, cls if cls != "" else "ronin", 110, false))
 	lbl(el, "Quick looks", "Mute")
 	var pf := flow(el)
 	for p in D.PRE:
@@ -2208,8 +2208,8 @@ class StageBox extends Control:
 	var ff: Control
 	var figm: Control
 	var figf: Control
-	var vm: SamuraiView
-	var vf  # a SamuraiView, or a SpriteView for a pixel rival
+	var vm: RealView
+	var vf  # a RealView
 	var base := {}
 	var realm := 2
 	var lift := 0.0          # the fighters stand a little higher on wet ground, to leave room for their reflections
@@ -2238,7 +2238,7 @@ class StageBox extends Control:
 			c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		resized.connect(_lay)
 	func setup(me_look, me_cls, foe_view: Control) -> void:
-		vm = SamuraiView.make(me_look, me_cls, 100, false, "", false, true)
+		vm = RealView.make(me_look, me_cls, 100, false, "", false, true)
 		vm.glow = StageFX.kago_light()
 		vf = foe_view
 		figm.add_child(vm)
@@ -2283,7 +2283,9 @@ class StageBox extends Control:
 		if v == null or not is_instance_valid(v) or fig.rotation != 0.0:
 			return Vector2.INF
 		var lp := Vector2.INF
-		if v is SamuraiView:
+		if v is RealView:
+			lp = v.mouth_point()
+		elif v is SamuraiView:
 			var fr: Array = P.face.get(v.anim, [])
 			var k := clampi(v.frame, 0, maxi(0, fr.size() - 1))
 			if k < fr.size() and fr[k] is Dictionary:
@@ -2492,7 +2494,7 @@ func fight(i: int) -> void:
 	A.play("win" if me["hp"] > 0 else "lose")
 	if me["hp"] > 0:
 		# a pixel rival plays its own death; a painted one topples over
-		if stage.vf is SpriteView:
+		if stage.vf is SpriteView or stage.vf is RealView:
 			stage.vf.play("dead")
 		else:
 			_down(stage.ff, stage.figf, 1)
@@ -2500,7 +2502,10 @@ func fight(i: int) -> void:
 		_hop(stage.figm)
 		FX.burst(stage.fm, Color("#ffd166"), 20)
 	else:
-		_down(stage.fm, stage.figm, -1)
+		if stage.vm is RealView:
+			stage.vm.play("dead")
+		else:
+			_down(stage.fm, stage.figm, -1)
 		FX.flash(stage, Color(0.47, 0, 0, 0.5))
 	await get_tree().create_timer(1.2).timeout
 	busy = false
@@ -2713,8 +2718,8 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 	A.play("crit" if crit else ("hit" if is_me else "hurt"), randf_range(0.93, 1.07))
 	var hv: Control = stage.vf if is_me else stage.vm
 	hv.modulate = Color(1.5, 0.55, 0.45)
-	if is_me:
-		stage.vf.play("hurt")
+	if hv.has_method("play"):
+		hv.play("hurt")
 	var sc: Color = (hex(["#cfd8e3", "#8fd3ff", "#9af0b4", "#ffd166"][G.wr_of()]) if is_me else Color("#ff5a4a"))
 	StageFX.ink(el, sc, not is_me, crit, is_me, StageFX.forge_level())
 	if crit:
@@ -2850,26 +2855,22 @@ func end_run(v: bool, msg: String, foe = null) -> void:
 	var fled: bool = foe.get("fled", false)
 	# the fallen samurai
 	var box := Control.new()
-	box.custom_minimum_size = Vector2(240, 250)
+	box.custom_minimum_size = Vector2(300, 250)
 	box.clip_contents = true
 	centered(app, box)
-	var fig := SamuraiView.make(r["lk"], r["cls"], 150, false)
+	var fig := RealView.make(r["lk"], r["cls"], 150, false)
 	box.add_child(fig)
 	fig.position = Vector2(45, 250 - 150 * 1.57)
 	fig.pivot_offset = Vector2(75, 150 * 1.57)
+	fig.custom_minimum_size.x = 440
+	fig.size = fig.custom_minimum_size
+	fig.position.x = -210
 	var tw := fig.create_tween()
-	tw.tween_property(fig, "position:x", fig.position.x - 8, 0.33)
-	tw.parallel().tween_property(fig, "rotation", deg_to_rad(-3), 0.33)
-	tw.tween_property(fig, "position:x", fig.position.x + 7, 0.33)
-	tw.parallel().tween_property(fig, "rotation", deg_to_rad(3), 0.33)
-	tw.parallel().tween_property(fig, "modulate", Color(1.8, 1.8, 1.8), 0.2)
-	tw.tween_property(fig, "rotation", deg_to_rad(-14), 0.55)
-	tw.parallel().tween_property(fig, "position:y", fig.position.y + 8, 0.55)
-	tw.parallel().tween_property(fig, "modulate", Color(0.75, 0.75, 0.75), 0.55)
-	tw.tween_property(fig, "rotation", deg_to_rad(88), 0.99).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(fig, "position", Vector2(fig.position.x - 50, fig.position.y), 0.99)
-	tw.parallel().tween_property(fig, "scale", Vector2(0.62, 0.62), 0.99)
-	tw.parallel().tween_property(fig, "modulate", Color(0.45, 0.45, 0.45, 0.85), 0.99)
+	tw.tween_interval(0.3)
+	tw.tween_property(fig, "modulate", Color(1.8, 1.8, 1.8), 0.15)
+	tw.tween_callback(fig.play.bind("dead"))
+	tw.tween_property(fig, "modulate", Color(0.8, 0.8, 0.8), 0.5)
+	tw.tween_property(fig, "modulate", Color(0.5, 0.5, 0.5, 0.9), 1.2)
 	var sl := FX.Slash.new()
 	sl.c = Color.WHITE
 	sl.big = true
@@ -3060,11 +3061,43 @@ func hall_link(parent: Control) -> Button:
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	return b
 
-## The rival's figure: a CraftPix pixel fighter if it has one, otherwise a painted samurai.
+## The rival's figure: a realistic samurai. Ordinary rivals get a look from their kind and name
+## (ashigaru in lacquered hats, archers in straw hats, banner captains in horned helmets and mantles);
+## spirit rivals wear the crow tengu, tengu or fox mask.
 func foe_fig(f: Dictionary, w: float, is_bust := false, flipped := true, stage := false) -> Control:
-	if str(f.get("fid", "")) != "" and D.FTR.has(str(f["fid"])):
-		return SpriteView.make(str(f["fid"]), w, float(f.get("hu", 0)), flipped, stage)
-	return SamuraiView.make(f["lk"], f["cls"], w, is_bust, "boss" if f["b"] else "foe", flipped, stage)
+	var fid := str(f.get("fid", ""))
+	if fid != "" and D.FTR.has(fid):
+		var l := rival_look(f)
+		if fid in ["kar", "yam", "kit"]:
+			var y := RealView.make_yokai({"kar": "karasu", "yam": "tengu", "kit": "kitsune"}[fid], l, w, flipped, stage)
+			y.bust = is_bust
+			if is_bust:
+				y.custom_minimum_size = Vector2(w, w * 100.0 / 84.0)
+			return y
+		return RealView.make(l, "ronin", w, is_bust, "foe", flipped, stage)
+	return RealView.make(f["lk"], f["cls"], w, is_bust, "boss" if f["b"] else "foe", flipped, stage)
+
+## A rival's look, the same every time for the same rival.
+func rival_look(f: Dictionary) -> Dictionary:
+	var fid := str(f.get("fid", "sam"))
+	var rg := RandomNumberGenerator.new()
+	rg.seed = hash(str(f.get("n", "")) + fid)
+	var base := Color(0.62, 0.16, 0.17)
+	var a := base
+	a.h = fposmod(base.h + float(f.get("hu", 0)) / 360.0, 1.0)
+	var l := {"a": "#" + a.to_html(false), "c": D.ACC[rg.randi() % D.ACC.size()], "s": D.SKIN[rg.randi() % D.SKIN.size()], "x": rg.randi() % 2, "m": 0, "fh": [0, 0, 1, 2, 3, 4][rg.randi() % 6]}
+	match fid:
+		"sam":
+			l["h"] = 0
+		"arc":
+			l["h"] = 3
+		"cmd":
+			l["h"] = 2
+			l["mt"] = 1
+			l["m"] = rg.randi() % 2
+		_:
+			l["h"] = 1
+	return l
 
 ## A warlord's lines, or null for a normal rival.
 func boss_d(f) -> Variant:
@@ -3343,22 +3376,6 @@ func _menu_gfx(parent: Control) -> void:
 		StageFX.set_calm(false)
 		G.save()
 		paint.call())
-	# a first look at the realistic samurai, apart from the run (his ask, Dec 23)
-	var tr := hrow(parent, 10)
-	var tt := VBoxContainer.new()
-	tt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tt.add_theme_constant_override("separation", 0)
-	tr.add_child(tt)
-	lbl(tt, "Realistic samurai")
-	var td := lbl(tt, "A test duel with the new figures. Your run stays as it is.", "Mute")
-	td.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var tb := btn(tr, "Test duel", func():
-		var mo := get_node_or_null("menu")
-		if mo:
-			mo.queue_free()
-			mo.name = "menu_gone"
-		add_child(RealDuel.new(self)))
-	tb.custom_minimum_size.x = 110
 
 ## A volume slider row, 0 to 100.
 func _menu_slider(parent: Control, title: String, v: float, on_change: Callable) -> HSlider:

@@ -95,7 +95,7 @@ func run(main) -> void:
 	print("STAGESHOTS DONE")
 	m.get_tree().quit()
 
-## The realistic test duel: guard, a strike landing, each time of day, and the end.
+## The realistic samurai: many looks side by side, then every move on the duel stage.
 func run_real(main) -> void:
 	Online.url = ""
 	Online.key = ""
@@ -106,32 +106,75 @@ func run_real(main) -> void:
 	G.new_run("Kenji", "Man", "ronin", {"a": D.ARM[0], "c": D.ACC[0], "s": D.SKIN[1], "h": 3, "x": 0, "m": 0}, [])
 	m.tab = "q"
 	m.ui()
-	await wait(0.4)
-	m.menu("main")
-	await wait(0.4)
-	await shot("real_menu")
-	var d := RealDuel.new(m)
-	m.add_child(d)
 	await wait(0.6)
-	await shot("real_0")
-	seed(3)
-	d._turn()
-	await wait(0.31)
-	await shot("real_raise")
-	await wait(0.12)
-	await shot("real_hit")
-	await wait(1.6)
-	await shot("real_answer")
-	for r in [1, 2, 3, 4]:
-		d._dress(r)
-		await wait(0.5)
-		await shot("real_%d" % r)
-	d._dress(0)
-	for k in 8:
-		if d.over:
-			break
-		await d._turn()
+	await shot("real_hall")
+	var looks := [
+		{"a": D.ARM[0], "c": D.ACC[0], "s": D.SKIN[0], "h": 0, "fh": 2},
+		{"a": D.ARM[1], "c": D.ACC[1], "s": D.SKIN[1], "h": 1, "cr": 1, "fh": 4},
+		{"a": D.ARM[2], "c": D.ACC[3], "s": D.SKIN[2], "h": 2, "cr": 2, "mt": 1, "fn": 1},
+		{"a": D.ARM[3], "c": D.ACC[4], "s": D.SKIN[0], "h": 3, "x": 1, "fh": 6, "bs": 1},
+		{"a": D.ARM[4], "c": D.ACC[2], "s": D.SKIN[1], "h": 2, "m": 1, "fn": 2, "sun": 1},
+		{"a": D.ARM[5], "c": D.ACC[5], "s": D.SKIN[0], "h": 0, "mk": 4, "o": 3, "au": 1},
+		{"a": D.ARM[0], "c": D.ACC[6], "s": D.SKIN[1], "h": 1, "fh": 1, "o": 2},
+		{"a": D.ARM[2], "c": D.ACC[7], "s": D.SKIN[0], "h": 3, "x": 0, "mk": 3},
+	]
+	var page := Panel.new()
+	page.size = Vector2(540, 960)
+	m.add_child(page)
+	var i := 0
+	for l in looks:
+		var v := RealView.make(l, "ronin", 110, false)
+		v.position = Vector2(15 + (i % 4) * 130, 20 + int(i / 4) * 200)
+		v.size = v.custom_minimum_size
+		page.add_child(v)
+		i += 1
+	var kinds := ["sam", "arc", "cmd", "kar", "yam", "kit"]
+	for k in kinds.size():
+		var f := {"fid": kinds[k], "n": "Rival %d" % k, "hu": D.FHUE[k], "b": 0}
+		var v: Control = m.foe_fig(f, 80, false, true, false)
+		v.position = Vector2(10 + k * 88, 450)
+		v.size = v.custom_minimum_size
+		page.add_child(v)
+	for k in 3:
+		var bv := RealView.make(looks[k], "ronin", 70, true)
+		bv.position = Vector2(30 + k * 100, 640)
+		bv.size = bv.custom_minimum_size
+		page.add_child(bv)
+	var boss := RealView.make({"a": "#5a1a1a", "c": "#d9b24c", "s": D.SKIN[1], "h": 2, "cr": 2, "m": 1, "mt": 1}, "bushi", 100, false, "boss")
+	boss.position = Vector2(360, 620)
+	boss.size = boss.custom_minimum_size
+	page.add_child(boss)
+	await wait(0.8)
+	await shot("real_looks")
+	page.queue_free()
+	# every move on the duel stage
+	var s = load("res://scripts/main.gd").StageBox.new()
+	var holder := Panel.new()
+	holder.size = Vector2(540, 960)
+	m.add_child(holder)
+	var cc := VBoxContainer.new()
+	cc.size = Vector2(540, 400)
+	cc.position = Vector2(0, 200)
+	holder.add_child(cc)
+	cc.add_child(s)
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.setup({"a": D.ARM[1], "c": D.ACC[1], "s": D.SKIN[1], "h": 1, "cr": 1, "fh": 4, "mt": 1}, "ronin", m.foe_fig({"fid": "kit", "n": "Kohaku", "hu": 0, "b": 0}, 100, false, true, true))
+	s.dress(0)
 	await wait(0.5)
-	await shot("real_end")
+	for a in ["attack1", "attack2", "attack3", "block", "hurt"]:
+		s.vm.play(a)
+		s.vf.play(["attack2", "attack1", "block", "attack3", "hurt"][["attack1", "attack2", "attack3", "block", "hurt"].find(a)])
+		for k in 4:
+			await wait(0.17)
+			await shot("real_%s_%d" % [a, k])
+	G.M["spd"] = 3
+	s.vm.play("attack1")
+	await wait(0.1)
+	await shot("real_fast")
+	G.M["spd"] = 1
+	s.vf.play("dead")
+	for k in 4:
+		await wait(0.3)
+		await shot("real_dead_%d" % k)
 	print("REALSHOTS DONE")
 	m.get_tree().quit()
