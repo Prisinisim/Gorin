@@ -366,6 +366,22 @@ func new_pid() -> String:
 	return "%s-%s-%s-%s-%s" % [hx.substr(0, 8), hx.substr(8, 4), hx.substr(12, 4), hx.substr(16, 4), hx.substr(20, 12)]
 
 ## The day's score waiting to go up to the online board, if any.
+## The monk's guidance on a first climb: a new save gets M["tut"], and each note shows once.
+## Older saves have no "tut", so they never see it unless it is turned on in the Menu.
+func guide_on() -> bool:
+	return M.get("tut") is Dictionary and not M["tut"].get("off", false)
+
+func guide_new(id: String) -> bool:
+	return guide_on() and not M["tut"].has(id)
+
+func guide_seen(id: String) -> void:
+	if M.get("tut") is Dictionary and not M["tut"].has(id):
+		M["tut"][id] = 1
+		save()
+
+func guide_start() -> void:
+	M["tut"] = {}
+
 func daily_pending() -> Dictionary:
 	return M.get("dpost") if M.get("dpost") is Dictionary else {}
 

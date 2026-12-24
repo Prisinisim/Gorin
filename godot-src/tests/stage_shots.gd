@@ -178,3 +178,112 @@ func run_real(main) -> void:
 		await shot("real_dead_%d" % k)
 	print("REALSHOTS DONE")
 	m.get_tree().quit()
+
+## The monk's guidance on a first climb, screen by screen.  -- --stageshots --guide
+func run_guide(main) -> void:
+	m = main
+	Online.url = ""
+	Online.key = ""
+	G.nosave = true
+	DirAccess.make_dir_recursive_absolute(out)
+	await wait(0.3)
+	G.S = null
+	G.M = {"honor": 0, "best": 0, "leg": {}, "asc": 0, "ascMax": 0, "maxLvl": 1, "spd": 1}
+	G._after_load()
+	G.guide_start()
+	m.hall()
+	m.menu("intro")
+	await wait(0.4)
+	await shot("g01_intro")
+	m.get_node("menu").queue_free()
+	m.create_screen()
+	await wait(0.3)
+	await shot("g02_create")
+	m.legend_screen("Kenji", "Man", "ronin", {"a": D.ARM[0], "c": D.ACC[0], "s": D.SKIN[1], "h": 0, "x": 1, "m": 0})
+	await wait(1.2)
+	await shot("g03_kago_start")
+	m.get_node("kago_popup").queue_free()
+	G.new_run("Kenji", "Man", "ronin", {"a": D.ARM[0], "c": D.ACC[0], "s": D.SKIN[1], "h": 0, "x": 1, "m": 0}, ["typhoon"] if D.LEGD.has("typhoon") else [D.LEGD.keys()[0]])
+	m.tab = "q"
+	m.ui()
+	await wait(0.3)
+	await shot("g04_pick")
+	G.guide_seen("pick")
+	G.S["wins"] = 1
+	G.S["st"] = 2
+	G.S["riv"] = null
+	G.S["hp"] = int(G.stats()["hp"] * 0.4)
+	m.ui()
+	await wait(0.3)
+	await shot("g05_rest")
+	G.guide_seen("rest")
+	G.S["hp"] = G.stats()["hp"]
+	G.S["gold"] = 400.0
+	m.ui()
+	await wait(0.3)
+	await shot("g06_dojo_nudge")
+	m.tab = "d"
+	m.ui()
+	await wait(0.3)
+	await shot("g07_dojo")
+	m.tab = "q"
+	G.S["gold"] = 400.0
+	m.ui()
+	await wait(0.3)
+	await shot("g08_shop_nudge")
+	m.tab = "s"
+	m.ui()
+	await wait(0.3)
+	await shot("g09_shop")
+	G.S["inv"].append(G.gen(2, "w", 3))
+	m.tab = "g"
+	m.ui()
+	await wait(0.3)
+	await shot("g10_gear")
+	G.S["st"] = 7
+	G.S["riv"] = null
+	m.tab = "q"
+	m.ui()
+	await wait(0.3)
+	await shot("g11_boss")
+	G.guide_seen("boss")
+	G.S["st"] = 8
+	G.S["wins"] = 5
+	G.S["riv"] = null
+	m.ui()
+	await wait(0.3)
+	await shot("g12_auto")
+	var f: Dictionary = G.S["riv"][0]
+	m.end_run(false, "Test fall.", f)
+	await wait(4.0)
+	await shot("g13_fall")
+	m.hall()
+	await wait(0.3)
+	await shot("g14_legacy")
+	m.kago_popup(["tide", "mist", "ember"], func(_k): pass, "The gods grant a blessing", "Level 2 · choose one kago", false)
+	await wait(0.6)
+	await shot("g15_kago_level")
+	m.get_node("kago_popup").queue_free()
+	m.daily_screen()
+	await wait(0.4)
+	await shot("g16_daily")
+	m.create_screen(true)
+	await wait(0.3)
+	await shot("g17_daily_create")
+	m.menu("privacy")
+	await wait(0.3)
+	await shot("g18_privacy")
+	m.menu("main")
+	await wait(0.3)
+	await shot("g19_menu")
+	# a board that can't be reached: nothing listens on this port
+	if m.get_node_or_null("menu"):
+		m.get_node("menu").queue_free()
+	Online.url = "http://127.0.0.1:9"
+	Online.key = "sb_publishable_test"
+	m.daily_screen()
+	await wait(3.0)
+	await shot("g20_board_unreachable")
+	Online.url = ""
+	print("GUIDESHOTS DONE")
+	m.get_tree().quit()

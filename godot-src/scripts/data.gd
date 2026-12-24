@@ -431,6 +431,10 @@ var ACH := {
 
 var INTRO := "The old shogun is dead, and five warlords hold the mountain road to his empty seat.\n\nYou are a samurai at the foot of the mountain, with a bamboo sword and one life. Climb thirty-five stages, earn the blessings of the gods, and take the seat for yourself.\n\nAn old monk keeps the temples along the road. Each time you reach the top, he will teach you one of the five rings: earth, water, fire, wind and sky.\n\nIf you fall, your Honour remains, and the next climb starts a little stronger."
 
+## What the daily shrine boards send and keep, shown before a first shrine climb and in the Menu.
+## Keep it true to scripts/online.gd and G.end_run's "dpost" row.
+var PRIVACY := "Only the daily shrine sends anything. When a shrine climb ends, Gorin sends one row to the shared boards: the name you typed for your samurai, your score, stages and level, the date, and a random ID this save made for itself so the board knows which scores are yours. The ID says nothing about who you are.\n\nAnyone who opens the boards can see that row. It cannot be changed or deleted from inside the game. No account is needed, and nothing else from your save or device is sent.\n\nThe boards are kept by Supabase, and the game is served by GitHub Pages. Like any website, they see the network address of the connection. Your other climbs and your saves stay in this browser.\n\nIf you would rather not appear, use a name you are happy to share, or skip the daily shrine."
+
 ## How to play, one page at a time: kanji, title, text.
 var HOWTO := [
 	["道", "The climb", "Each stage, choose one of three rivals: Easy, Fair or Hard. Harder rivals pay more gold and XP. A warlord blocks the road every seventh stage, and some stages hide an ambush you can’t turn down."],

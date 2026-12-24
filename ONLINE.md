@@ -9,6 +9,12 @@ the next time the boards load once they are connected.
 
 Connected (Dec 16, 2026): project samurai-rank in Prisinisim's Org (free plan), table and rules below already run. The URL and publishable key are in `godot-src/scripts/online.gd`.
 
+Checked Dec 24, 2026: the project is awake and the table reads back (empty, no rows yet). The game's whole path (post, read back on today's and the all-time board, a second post for the same player and day counting as sent, and the "Couldn't reach the board" line) passes against `godot-src/tests/board_standin.py`, a local stand-in with the same rules; start it before `--selftest`. A real score has not yet been posted to the live table from a device.
+
+## Privacy note
+
+The game shows a short note on the daily shrine and its create screen, and the full note in Menu > Privacy (`D.PRIVACY` in `scripts/data.gd`). Keep it true to what the code sends: one row per shrine climb (name, score, stages, level, day, the save's random player ID). If what is sent ever changes, change the note too.
+
 ## Setting it up (about 10 minutes, free)
 
 1. Sign up at https://supabase.com and create a new project. Pick the region nearest

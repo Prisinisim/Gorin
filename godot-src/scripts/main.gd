@@ -62,6 +62,8 @@ func _ready() -> void:
 		G.S["ts"] = Time.get_unix_time_from_system()
 		ui(away)
 	else:
+		if G.fresh and not "--sim" in OS.get_cmdline_user_args():
+			G.guide_start()
 		hall()
 		if G.fresh and not "--selftest" in OS.get_cmdline_user_args() and not "--sim" in OS.get_cmdline_user_args():
 			menu("intro")
@@ -72,6 +74,8 @@ func _ready() -> void:
 		_test = load("res://tests/stage_shots.gd").new()
 		if "--real" in OS.get_cmdline_user_args():
 			_test.run_real(self)
+		elif "--guide" in OS.get_cmdline_user_args():
+			_test.run_guide(self)
 		else:
 			_test.run(self)
 		return
@@ -572,6 +576,33 @@ func ui(msg := "") -> void:
 	upd()
 	G.save()
 
+## A note from the old monk, shown once on a first climb when something first matters.
+## "Understood" puts it away for good; "No more guidance" turns every note off (the Menu turns them back on).
+func guide(id: String, kanji: String, text: String, parent: Control = null) -> bool:
+	if not G.guide_new(id):
+		return false
+	var c := card(parent, UITheme.card_style(Color("#f6eedb"), Color("#a8863f")))
+	c.get_parent().name = "guide_" + id
+	var h := hrow(c, 12)
+	var kj := lbl(h, kanji, "Kanji")
+	kj.add_theme_font_size_override("font_size", 40)
+	kj.add_theme_color_override("font_color", Color("#8b2a24"))
+	kj.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	kj.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var t := rt(h, "[b]The monk's guidance[/b]\n" + text)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var r := hrow(c, 8)
+	r.alignment = BoxContainer.ALIGNMENT_END
+	var pc := c.get_parent()
+	btn(r, "No more guidance", func():
+		G.M["tut"]["off"] = true
+		G.save()
+		pc.queue_free(), "AltButton").name = "guide_off"
+	btn(r, "Understood", func():
+		G.guide_seen(id)
+		pc.queue_free(), "AltButton").name = "guide_ok"
+	return true
+
 func portrait(parent: Control, w: float, is_bust := true) -> RealView:
 	var S = G.S
 	var v := RealView.make(S["lk"], S["cls"], w, is_bust)
@@ -586,6 +617,7 @@ func tab_q() -> void:
 	var R: Array = S["riv"]
 	var amb: bool = int(R[0].get("amb", 0)) == 1
 	var p: float = (0.2 if S["asc"] >= 4 else 0.3)
+	_guide_q(R, amb, st)
 	var c := card()
 	var h := hrow(c, 14)
 	var pv := portrait(h, 70)
@@ -614,6 +646,7 @@ func tab_q() -> void:
 		var m: int = st["hp"]
 		S["hp"] = mini(m, S["hp"] + ceili(m * p))
 		S["rest"] = 0
+		G.guide_seen("rest")
 		if G.pk("meditate"):
 			S["calm"] = 1
 		ui("You rest and recover some health." + (" Your breath is calm for the next duel." if G.pk("meditate") else "")), "", no_rest or not (S["rest"] and S["hp"] < st["hp"] and not amb))
@@ -667,6 +700,24 @@ func tab_q() -> void:
 					ui(m), "AltButton", S["gold"] < bco, bco)
 	road_row(oc, R, amb)
 	_auto_next.call_deferred()
+
+## The first-climb note for the road, if one fits right now (one at a time, most urgent first).
+func _guide_q(R: Array, amb: bool, st: Dictionary) -> void:
+	var S = G.S
+	if not G.guide_on() or auto_tag != "":
+		return
+	var notes := [
+		["pick", int(S["wins"]) == 0 and not amb and R.size() > 1, "戦", "Each stage, choose one of three rivals. [b]Easy[/b] is safest; [b]Hard[/b] pays more gold and XP. Read their weak and strong points first.\nThe duel plays out on its own: health, attack, defence and critical chance decide it. You have one life, so a lost duel ends the climb."],
+		["rest", S["rest"] and float(S["hp"]) < 0.6 * st["hp"] and G.cu("rest") == 0 and not amb, "癒", "You are wounded. You may [b]rest[/b] once between duels to recover health. A rest is worth most before a hard duel."],
+		["boss", int(S["st"]) % D.BE == 0 and not amb, "将", "A warlord bars the road every seventh stage. Warlords hit harder than any rival so far. Rest and heal before you face one."],
+		["dojo_n", int(S["wins"]) >= 1 and G.dmax(0) > 0, "道", "Your gold can hire students in the [b]Dojo[/b] tab. Students earn gold for you every second, even while you are away."],
+		["shop_n", not G.lockd(0) and S["gold"] >= G.cprice(0), "宝", "You can afford a treasure chest. Open the [b]Shop[/b] tab to buy one, then wear what you find in [b]Gear[/b]."],
+		["auto", int(S["wins"]) >= 3 and R.size() > 1, "旅", "When the road feels familiar, [b]Auto fight[/b] below can take the duels for you while you train and shop."],
+	]
+	for n in notes:
+		if n[1] and G.guide_new(n[0]):
+			guide(n[0], n[2], n[3])
+			return
 
 var oc_pulse: StyleBoxFlat = null
 
@@ -1004,6 +1055,8 @@ func ev_card() -> void:
 
 func tab_d() -> void:
 	var S = G.S
+	G.guide_seen("dojo_n")
+	guide("dojo", "道", "Tap [b]Train[/b] for a little gold, but your real income is students. Hire the first one below and level them up. They keep earning while you fight and while you are away.")
 	var c := card()
 	sect(c, "Dojo", "道", "Tap five times to finish a training and earn gold. Your students earn while you fight.")
 	# five taps make one training; the button shows how far along you are
@@ -1094,6 +1147,8 @@ func tip_text(c: Dictionary) -> String:
 
 func tab_s() -> void:
 	var S = G.S
+	G.guide_seen("shop_n")
+	guide("shop", "宝", "A chest holds four items for your weapon, armour, helmet and charm. After you open one, the [b]Gear[/b] tab shows what you carry. The Healer restores all your health when a rest is not enough.")
 	var st := G.stats()
 	var hc := G.hcost()
 	var c := card()
@@ -1156,6 +1211,8 @@ func item_box(parent: Control, it: Dictionary, cmp := false, empty := "") -> HBo
 var gf := "all"
 func tab_g() -> void:
 	var S = G.S
+	if S["inv"].size() > 0:
+		guide("gear", "具", "Wear the stronger item in each slot. [b]Forging[/b] makes an item stronger for good, and you can sell what you do not need.")
 	var c := card()
 	sect(c, "Equipped", "具", "Forging adds 10% to an item for good. Reforging rerolls its stats and abilities, and you choose which version to keep.")
 	for s in D.SLOTS:
@@ -1520,6 +1577,8 @@ func hall(msg := "", keep := false) -> void:
 	for o in [["Daily shrine", daily_screen], ["Achievements", collections_screen], ["How to play", func(): menu("howto")], ["Save slot %d" % (G.slot + 1), func(): menu("saves")]]:
 		var b := btn(hr, o[0], o[1], "AltButton")
 		b.name = o[0].split(" ")[0].to_lower()
+	if int(M["best"]) > 0 and int(M["honor"]) >= 5:
+		guide("legacy", "誉", "You have Honour to spend. Choose a lasting upgrade in the [b]Hall of Legacy[/b] below, then begin a new run.")
 	var c := card()
 	var ht := sect(c, "Hall of Legacy", "誉", "Best stage: %d. Honour permanently strengthens every future run." % M["best"])
 	rt(ht, "Honour [b]%d[/b]" % M["honor"])
@@ -1571,9 +1630,12 @@ func create_screen(daily := false) -> void:
 	lbl(app, "Your samurai" if not me.is_empty() else "Create your samurai", "H1", true)
 	if daily:
 		lbl(app, "Daily shrine · %s. Everyone meets the same rivals and kago today, with no ascension or curses. You get one climb a day." % G.today(), "Mute", true)
+		_privacy_card(app)
 	elif not me.is_empty():
 		lbl(app, "Your last samurai is ready. Change anything you like.", "Mute", true)
-	if me.is_empty() or int(G.M["best"]) == 0:
+	if guide("create", "名", "Name your samurai, then choose a gender, a type and a look. Each type fights in its own way, and you can change all of it before any run."):
+		pass
+	elif me.is_empty() or int(G.M["best"]) == 0:
 		# a new samurai gets the offer to learn the game first
 		var tc := card()
 		var tr := hrow(tc, 10)
@@ -1714,6 +1776,19 @@ func kago_popup(offer: Array, on_pick: Callable, title := "The gods offer a bles
 		l.add_theme_font_size_override("font_size", t[1])
 		l.add_theme_color_override("font_color", t[2])
 		box.add_child(l)
+	# the monk's word on kago, once on a first climb
+	var gid := "kago_start" if start else "kago"
+	if G.guide_new(gid):
+		G.guide_seen(gid)
+		var gl2 := Label.new()
+		gl2.text = ("A kago is a blessing of the gods that changes how you fight. A legendary kago joins two gods; choose the one that speaks to you to begin." if start
+			else "Each level, the gods offer kago. Kago from the same god grow stronger together, so build around one or two gods. The right pair of gods opens a legendary kago.")
+		gl2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		gl2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		gl2.add_theme_font_size_override("font_size", 16)
+		gl2.add_theme_color_override("font_color", Color("#f3e6c8"))
+		gl2.name = "guide_" + gid
+		box.add_child(gl2)
 	var picked := [false]
 	var panels := []
 	for k in offer:
@@ -2346,6 +2421,7 @@ func fight(i: int) -> void:
 	var f: Dictionary = S["riv"][i].duplicate(true)
 	f["used"] = 0
 	S["inf"] = f["n"]
+	G.guide_seen("pick")
 	# a new realm: the page you are on peels away to show it
 	var rl := StageFX.realm_of(int(S["st"]))
 	var page: Texture2D = null
@@ -2901,6 +2977,7 @@ func end_run(v: bool, msg: String, foe = null) -> void:
 	rt(c2, mute("%d wins · reached stage %d · [b]+%d Honour[/b] (total %d)" % [r["wins"], r["st"], r["h"], G.M["honor"]]), 0, true)
 	if r["ex"] != "":
 		rt(c2, r["ex"], 0, true)
+	guide("fall", "誉", "Every climb ends in a fall at first, and that is the way. The [b]Honour[/b] you earned stays. Spend it in the [b]Hall of Legacy[/b] on lasting upgrades, and each new climb starts stronger.", txt)
 	big_go(txt, ["七転八起", "Fall seven times, rise eight"], "Rise again · begin a new run", create_screen, "again")
 	hall_link(txt)
 	credits(txt)
@@ -3238,6 +3315,7 @@ func menu(page := "main", arg := 0) -> void:
 		"license": _menu_license(box, w)
 		"intro": _menu_intro(box)
 		"howto": _menu_howto(box, arg)
+		"privacy": _menu_privacy(box)
 		"saves": _menu_saves(box, close)
 		"backup": _menu_backup(box, close, w)
 		_: _menu_main(box, close)
@@ -3251,9 +3329,11 @@ func menu(page := "main", arg := 0) -> void:
 			alts.append(btn(row, "Engine licence", func(): menu("license"), "AltButton"))
 		"license":
 			alts.append(btn(row, "Back", func(): menu("credits"), "AltButton"))
+		"privacy":
+			alts.append(btn(row, "Back", func(): menu("main"), "AltButton"))
 		"intro":
-			alts.append(btn(row, "Skip", close, "AltButton"))
-			btn(row, "Show me how to play", func(): menu("howto")).name = "learn"
+			alts.append(btn(row, "How to play", func(): menu("howto"), "AltButton"))
+			btn(row, "Begin", close).name = "learn"
 			shut = ""
 		"howto":
 			alts.append(btn(row, "Back", func(): menu("howto", arg - 1), "AltButton", arg <= 0))
@@ -3462,6 +3542,12 @@ func _menu_main(box: VBoxContainer, close: Callable) -> void:
 	# the game: guide, saves, collections
 	var gc := card(box)
 	sect(gc, "Game", "遊", "Save slot %d. Your progress saves by itself." % (G.slot + 1))
+	_menu_switch(gc, "The monk's guidance", "Short notes that teach each part of the climb when it first matters", G.guide_on, func():
+		if G.guide_on():
+			G.M["tut"]["off"] = true
+		else:
+			G.M["tut"] = {}
+		G.save())
 	_menu_unlocks(gc)
 	var gf := flow(gc)
 	btn(gf, "Achievements and unlocks", func():
@@ -3470,6 +3556,7 @@ func _menu_main(box: VBoxContainer, close: Callable) -> void:
 	btn(gf, "How to play", func(): menu("howto"), "AltButton")
 	btn(gf, "Save slots", func(): menu("saves"), "AltButton").name = "saves"
 	btn(gf, "Backup code", func(): menu("backup"), "AltButton").name = "backup"
+	btn(gf, "Privacy", func(): menu("privacy"), "AltButton").name = "privacy"
 	# the run
 	if G.S != null:
 		var rc := card(box)
@@ -3859,10 +3946,17 @@ func _menu_title(box: VBoxContainer, kanji: String, title: String) -> void:
 	var tl := lbl(box, title, "H1", true)
 	tl.add_theme_color_override("font_color", Color("#fff1d6"))
 
+func _menu_privacy(box: VBoxContainer) -> void:
+	_menu_title(box, "守", "Privacy")
+	var c := card(box)
+	rt(c, D.PRIVACY)
+
 func _menu_intro(box: VBoxContainer) -> void:
 	logo_title(box, true)
 	var c := card(box)
 	rt(c, D.INTRO)
+	if G.guide_on():
+		lbl(c, "The monk will guide you as you climb, one thing at a time. You can turn his guidance off in the Menu.", "Mute")
 
 func _menu_howto(box: VBoxContainer, i: int) -> void:
 	i = clampi(i, 0, D.HOWTO.size() - 1)
@@ -3882,6 +3976,8 @@ func _after_switch(msg := "") -> void:
 		G.S["ts"] = Time.get_unix_time_from_system()
 		ui(msg)
 	else:
+		if G.fresh:
+			G.guide_start()
 		hall(msg)
 	to_top()
 	if G.fresh:
@@ -4061,6 +4157,7 @@ func daily_screen() -> void:
 	for i in mini(5, ks.size()):
 		var e: Dictionary = G.M["daily"][ks[i]]
 		rt(hc, "%d.  [b]%d[/b] %s" % [i + 1, e["score"], mute("· %s · %d stages · level %d" % [ks[i], e["st"], e["lvl"]])])
+	_privacy_card(app)
 	var rb := btn(app, "Refresh the boards", func(): pass, "AltButton")
 	rb.name = "refresh"
 	rb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -4080,6 +4177,15 @@ func daily_screen() -> void:
 					_fill_board(body, rows, k == 1)))
 	rb.pressed.connect(load_boards)
 	load_boards.call()
+
+## A short word on what a shrine score shares, with the full note one tap away.
+func _privacy_card(parent: Control) -> void:
+	var c := card(parent, UITheme.card_style(Color("#f6eedb"), Color("#a8863f")))
+	c.get_parent().name = "privacy_note"
+	rt(c, "[b]Your score is public.[/b] " + mute("When your shrine climb ends, your samurai's name, score, stages, level, the date and a random ID for this save go up to the shared boards. Nothing else is sent."))
+	var b := btn(c, "Read the privacy note", func(): menu("privacy"), "AltButton")
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.name = "privacy"
 
 ## Sends the day's score that is waiting, if any, then calls done(true when nothing waits).
 func _daily_post(done: Callable) -> void:
