@@ -78,6 +78,8 @@ func _ready() -> void:
 			_test.run_real(self)
 		elif "--guide" in OS.get_cmdline_user_args():
 			_test.run_guide(self)
+		elif "--store" in OS.get_cmdline_user_args():
+			_test.run_store(self, "--clip" in OS.get_cmdline_user_args())
 		else:
 			_test.run(self)
 		return

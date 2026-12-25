@@ -179,6 +179,120 @@ func run_real(main) -> void:
 	print("REALSHOTS DONE")
 	m.get_tree().quit()
 
+## Store pictures: a few real moments of a climb at 1080x1920.  -- --stageshots --store
+## Run with --resolution 1080x1920. With --clip it plays the same moments slowly, for a
+## clip recorded with Godot's --write-movie.
+func run_store(main, clip := false) -> void:
+	m = main
+	Online.url = ""
+	Online.key = ""
+	G.nosave = true
+	DirAccess.make_dir_recursive_absolute(out)
+	var pause := 2.6 if clip else 0.6
+	G.M = {"honor": 40, "best": 12, "leg": {}, "asc": 0, "ascMax": 1, "maxLvl": 14, "spd": 1}
+	G._after_load()
+	G.M["tut"] = {"off": true}
+	G.S = null
+	m.hall()
+	await wait(pause + 0.4)
+	if not clip:
+		await shot("store_0_hall")
+	var look := {"a": D.ARM[1], "c": D.ACC[1], "s": D.SKIN[1], "h": 1, "cr": 1, "fh": 4, "mt": 1}
+	G.new_run("Kenji", "Man", "ronin", look, [])
+	G.S["lvl"] = 14
+	G.S["w"] = G.gen(3, "w", 14)
+	G.S["a"] = G.gen(3, "a", 14)
+	G.S["gold"] = 2400.0
+	while G.S["dj"].size() < D.DB.size():
+		G.S["dj"].append(0)
+	for i in 4:
+		G.S["dj"][i] = [12, 8, 4, 1][i]
+	for k in ["edge", "storm", "pyre"]:
+		G.S["pk"][k] = 1
+	G.S["hp"] = G.stats()["hp"]
+	# a duel in the rain realm
+	G.S["st"] = 9
+	G.S["riv"] = G._new_riv()
+	while G.S["riv"][0].get("amb", 0):
+		G.S["riv"] = G._new_riv()
+	m.tab = "q"
+	m.ui()
+	await wait(pause)
+	if not clip:
+		await shot("store_1_rivals")
+	m.fight(0)
+	if clip:
+		while m.busy:
+			await wait(0.2)
+		await wait(1.5)
+	else:
+		for k in 6:
+			await wait(0.35)
+			await shot("store_2_duel_%d" % k)
+		while m.busy:
+			await wait(0.2)
+	# the gods offer a kago
+	G.S["hp"] = G.stats()["hp"]
+	G.S["pend"] = 1
+	G.S["off"] = ["plague", "venom", "pyre"]
+	m.perk_pick("")
+	await wait(1.4 + pause)
+	if not clip:
+		await shot("store_3_kago")
+	var kp = m.get_node_or_null("kago_popup")
+	if kp:
+		kp.queue_free()
+	G.S["pend"] = 0
+	G.S["off"] = null
+	# the dojo
+	m.tab = "d"
+	m.ui()
+	await wait(0.3)
+	m.scroll.scroll_vertical = 560
+	await wait(pause)
+	if not clip:
+		await shot("store_4_dojo")
+	# a warlord speaks before the duel
+	G.S["ev"] = ""
+	G.S["st"] = 21
+	G.S["lvl"] = 24
+	G.S["w"] = G.gen(4, "w", 24)
+	G.S["a"] = G.gen(4, "a", 24)
+	G.S["riv"] = G._new_riv()
+	# the warlord falls in a few blows, so the clip ends on a win
+	G.S["riv"][0]["hp"] = int(G.S["riv"][0]["hp"] * 0.4)
+	G.S["riv"][0]["atk"] = G.S["riv"][0]["atk"] * 0.35
+	G.S["hp"] = G.stats()["hp"]
+	m.tab = "q"
+	m.ui()
+	await wait(pause)
+	m.fight(0)
+	if clip:
+		while m.busy:
+			await wait(0.2)
+		await wait(1.2)
+		# open the warlord's chest
+		var stg = m.app.find_child("chest_stage", true, false)
+		if stg:
+			var gp: Vector2 = m.get_viewport().get_final_transform() * (stg.get_global_rect().get_center())
+			for down in [true, false]:
+				var me := InputEventMouseButton.new()
+				me.pressed = down
+				me.button_index = MOUSE_BUTTON_LEFT
+				me.position = gp
+				me.global_position = gp
+				Input.parse_input_event(me)
+				await wait(0.1)
+			await wait(4.0)
+	else:
+		for k in 4:
+			await wait(0.5)
+			await shot("store_5_boss_%d" % k)
+		while m.busy:
+			await wait(0.2)
+	print("STORESHOTS DONE")
+	m.get_tree().quit()
+
 ## The monk's guidance on a first climb, screen by screen.  -- --stageshots --guide
 func run_guide(main) -> void:
 	m = main
